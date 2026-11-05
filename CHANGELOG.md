@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+BUG FIXES:
+
+- `exoscale_block_storage_volume_snapshot`: a snapshot deleted outside of Terraform is now removed from the state, it used to make every plan fail.
+
 IMPROVEMENTS:
 
 - docs: clearify dbaas opensearch version attribute (#681)

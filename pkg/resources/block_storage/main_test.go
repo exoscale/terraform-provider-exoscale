@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 
 	egoscale "github.com/exoscale/egoscale/v3"
@@ -23,6 +24,7 @@ func TestBlockStorage(t *testing.T) {
 	snapshotResourceName := "exoscale_block_storage_volume_snapshot.test_snapshot"
 	snapshotDataSourceName := "data." + snapshotResourceName
 	volumeFromSnapshotResourceName := "exoscale_block_storage_volume.test_volume_from_snapshot"
+	var snapshotID string
 
 	testdataSpec := testutils.TestdataSpec{
 		ID:   time.Now().UnixNano(),
@@ -191,6 +193,10 @@ func TestBlockStorage(t *testing.T) {
 			{
 				Config: testutils.ParseTestdataConfig("./testdata/010.create_snapshot.tf.tmpl", &testdataSpec),
 				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttrWith(snapshotResourceName, "id", func(v string) error {
+						snapshotID = v
+						return nil
+					}),
 					resource.TestCheckResourceAttrSet(snapshotResourceName, "name"),
 					resource.TestCheckResourceAttrSet(snapshotResourceName, "size"),
 					resource.TestCheckResourceAttr(snapshotResourceName, "labels.%", "1"),
@@ -201,6 +207,43 @@ func TestBlockStorage(t *testing.T) {
 					resource.TestCheckResourceAttr(snapshotDataSourceName, "labels.%", "1"),
 					resource.TestCheckResourceAttr(snapshotDataSourceName, "labels.foo", "bar"),
 					resource.TestCheckResourceAttrSet(snapshotDataSourceName, "created_at"),
+					resource.TestCheckResourceAttr(snapshotDataSourceName, "state", "created"),
+					resource.TestCheckResourceAttr(volumeDataSourceName, "snapshots.#", "1"),
+				),
+			},
+			// 10b Snapshot deleted outside of Terraform is removed from state and recreated
+			{
+				PreConfig: func() {
+					ctx := context.Background()
+					defaultClient, err := testutils.APIClientV3()
+					if err != nil {
+						t.Fatal(err)
+					}
+					client, err := utils.SwitchClientZone(ctx, defaultClient, egoscale.ZoneName(testdataSpec.Zone))
+					if err != nil {
+						t.Fatal(err)
+					}
+					op, err := client.DeleteBlockStorageSnapshot(ctx, egoscale.UUID(snapshotID))
+					if err != nil {
+						t.Fatal(err)
+					}
+					if _, err := client.Wait(ctx, op, egoscale.OperationStateSuccess); err != nil {
+						t.Fatal(err)
+					}
+				},
+				Config: testutils.ParseTestdataConfig("./testdata/010.create_snapshot.tf.tmpl", &testdataSpec),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction(snapshotResourceName, plancheck.ResourceActionCreate),
+					},
+				},
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttrWith(snapshotResourceName, "id", func(v string) error {
+						if v == snapshotID {
+							return fmt.Errorf("snapshot was not recreated, id still %s", v)
+						}
+						return nil
+					}),
 					resource.TestCheckResourceAttr(snapshotDataSourceName, "state", "created"),
 					resource.TestCheckResourceAttr(volumeDataSourceName, "snapshots.#", "1"),
 				),
