@@ -6,6 +6,7 @@ FEATURES:
 
 - `exoscale_instance_pool` resource and data sources: new `private` attribute, for pools whose instances have no public IP address. Changing it replaces the pool. (#671)
 - Integration of egoscale logs with tflog (#668)
+- `exoscale_instance_pool` resource: new `vpc` block (`id` and ordered `subnet_ids`) to attach the managed instances to VPC subnets, also exposed by the data sources. Inserting, removing or reordering a subnet detaches the instances from every subnet from that position on, then attaches them again in order. Subnets with public IPv4 addresses attached outside of Terraform are left alone, at their position, unless listed.
 
 BUG FIXES:
 
