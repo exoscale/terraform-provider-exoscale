@@ -44,6 +44,7 @@ func testDataSource(t *testing.T) {
 			resource.TestCheckResourceAttr(ds, "instances.#", "1"),
 			resource.TestCheckResourceAttrPair(ds, "instances.0.id", poolResource, "instances.0.id"),
 			resource.TestCheckResourceAttrPair(ds, "instances.0.name", poolResource, "instances.0.name"),
+			resource.TestCheckNoResourceAttr(ds, "vpc.id"),
 		)
 	}
 

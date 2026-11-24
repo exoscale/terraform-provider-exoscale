@@ -81,6 +81,7 @@ Read-Only:
 - `state` (String) The pool state.
 - `template_id` (String) The managed instances [exoscale_template](./template.md) ID.
 - `user_data` (String) [cloud-init](http://cloudinit.readthedocs.io/en/latest/) configuration.
+- `vpc` (Attributes) The [VPC](https://community.exoscale.com/product/networking/vpc/) the managed instances are attached to. (see [below for nested schema](#nestedatt--pools--vpc))
 - `zone` (String) The Exoscale [Zone](https://www.exoscale.com/datacenters/) name.
 
 <a id="nestedatt--pools--instances"></a>
@@ -92,5 +93,14 @@ Read-Only:
 - `ipv6_address` (String) The instance (main network interface) IPv6 address.
 - `name` (String) The instance name.
 - `public_ip_address` (String) The instance (main network interface) IPv4 address.
+
+
+<a id="nestedatt--pools--vpc"></a>
+### Nested Schema for `pools.vpc`
+
+Read-Only:
+
+- `id` (String) The [exoscale_vpc](../resources/vpc.md) (ID) the subnets belong to.
+- `subnet_ids` (List of String) The [exoscale_vpc_subnet](../resources/vpc_subnet.md) (IDs) the managed instances are attached to, in order.
 
 

@@ -213,6 +213,24 @@ func (d *DataSourceList) Schema(ctx context.Context, req datasource.SchemaReques
 							MarkdownDescription: "[cloud-init](http://cloudinit.readthedocs.io/en/latest/) configuration.",
 							Computed:            true,
 						},
+						"vpc": schema.SingleNestedAttribute{
+							Description:         "The VPC the managed instances are attached to.",
+							MarkdownDescription: "The [VPC](https://community.exoscale.com/product/networking/vpc/) the managed instances are attached to.",
+							Computed:            true,
+							Attributes: map[string]schema.Attribute{
+								"id": schema.StringAttribute{
+									Description:         "The exoscale_vpc (ID) the subnets belong to.",
+									MarkdownDescription: "The [exoscale_vpc](../resources/vpc.md) (ID) the subnets belong to.",
+									Computed:            true,
+								},
+								"subnet_ids": schema.ListAttribute{
+									Description:         "The exoscale_vpc_subnet (IDs) the managed instances are attached to, in order.",
+									MarkdownDescription: "The [exoscale_vpc_subnet](../resources/vpc_subnet.md) (IDs) the managed instances are attached to, in order.",
+									ElementType:         types.StringType,
+									Computed:            true,
+								},
+							},
+						},
 						"zone": schema.StringAttribute{
 							Description:         "The Exoscale Zone name.",
 							MarkdownDescription: "The Exoscale [Zone](https://www.exoscale.com/datacenters/) name.",
