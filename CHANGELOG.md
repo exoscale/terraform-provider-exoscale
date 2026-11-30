@@ -6,6 +6,7 @@ FEATURES:
 
 - `exoscale_instance_pool` resource and data sources: new `private` attribute, for pools whose instances have no public IP address. Changing it replaces the pool. (#671)
 - Integration of egoscale logs with tflog (#668)
+- `exoscale_security_group`: the `name` and `description` attributes are now updated in place. (#673)
 
 BUG FIXES:
 

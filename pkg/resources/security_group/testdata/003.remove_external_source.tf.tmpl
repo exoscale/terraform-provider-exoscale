@@ -1,5 +1,5 @@
 resource "exoscale_security_group" "test_sg" {
-  name = "terraform-provider-test-{{ .ID }}"
+  name = "terraform-provider-test-{{ .ID }}-updated"
   description = "updated description"
   external_sources = ["192.168.1.1/32"]
 }
