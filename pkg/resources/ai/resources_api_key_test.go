@@ -64,7 +64,7 @@ func TestAIAPIKey(t *testing.T) {
 					checkAIAPIKeyExists(r, &updated),
 					resource.TestCheckResourceAttr(r, "all_models", "false"),
 					resource.TestCheckResourceAttr(r, "models.#", "1"),
-					resource.TestCheckTypeSetElemAttr(r, "models.*", "Qwen/Qwen3-0.6B"),
+					resource.TestCheckTypeSetElemAttr(r, "models.*", "Qwen3.8-27B"),
 					// The secret is only returned at creation: it must be kept.
 					resource.TestCheckResourceAttrSet(r, "secret"),
 					func(*terraform.State) error {
