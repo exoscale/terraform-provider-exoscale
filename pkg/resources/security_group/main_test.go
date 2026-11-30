@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 
 	"github.com/exoscale/terraform-provider-exoscale/pkg/testutils"
@@ -65,19 +66,35 @@ func TestSecurityGroup(t *testing.T) {
 					resource.TestCheckNoResourceAttr(sgDSByName, "external_sources"),
 				),
 			},
-			// 2 Update SG, remove DS by name
-			// - update description
+			// 2 Update SG in place, remove DS by name
+			// - update name and description
 			// - add external sources
 			{
 				Config: testutils.ParseTestdataConfig(
 					"./testdata/002.sg_update.tf.tmpl",
 					&testdataSpec,
 				),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction(sg, plancheck.ResourceActionUpdate),
+					},
+				},
 				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(
+						sg,
+						"name",
+						testutils.ResourceName(testdataSpec.ID)+"-updated",
+					),
 					resource.TestCheckResourceAttr(
 						sg,
 						"description",
 						"updated description",
+					),
+					resource.TestCheckResourceAttrPair(
+						sg,
+						"name",
+						sgDS,
+						"name",
 					),
 					resource.TestCheckResourceAttrPair(
 						sg,

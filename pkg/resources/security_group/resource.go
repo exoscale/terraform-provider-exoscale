@@ -96,19 +96,15 @@ func (r *Resource) Schema(
 			},
 			"name": schema.StringAttribute{
 				Description:         "security group name",
-				MarkdownDescription: "❗ The name of the Security Group.",
+				MarkdownDescription: "The name of the Security Group.",
 				Required:            true,
-				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.RequiresReplace(),
-				},
 			},
 			"description": schema.StringAttribute{
 				Description:         "security group description",
-				MarkdownDescription: "❗ A free-form text describing the the Security Group.",
+				MarkdownDescription: "A free-form text describing the Security Group.",
 				Optional:            true,
 				Computed:            true,
 				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.RequiresReplaceIfConfigured(),
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
@@ -363,21 +359,42 @@ func (r *Resource) Update(ctx context.Context, req resource.UpdateRequest, resp 
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	// Only ExternalSources are update-able and also Optional.
-	// When `Null` in plan, we don't sync the remote and can exit early.
-	// We also exit if unchainded as a safeguard.
-	if plan.ExternalSources.IsNull() ||
-		plan.ExternalSources.Equal(state.ExternalSources) {
-		resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
-		return
-	}
-
 	id, err := exoscale.ParseUUID(state.ID.ValueString())
 	if err != nil {
 		resp.Diagnostics.AddError(
 			"unable to parse ID",
 			err.Error(),
 		)
+		return
+	}
+
+	if !plan.Name.Equal(state.Name) || !plan.Description.Equal(state.Description) {
+		if _, err := utils.WaitOperation(ctx, r.client)(r.client.UpdateSecurityGroup(
+			ctx,
+			id,
+			exoscale.UpdateSecurityGroupRequest{
+				Name:        plan.Name.ValueString(),
+				Description: plan.Description.ValueString(),
+			},
+		)); err != nil {
+			resp.Diagnostics.AddError(
+				"API returned error when updating security group",
+				err.Error(),
+			)
+			return
+		}
+
+		state.Name = plan.Name
+		state.Description = plan.Description
+		resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+	}
+
+	if plan.ExternalSources.IsNull() ||
+		plan.ExternalSources.Equal(state.ExternalSources) {
+		resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 		return
 	}
 
