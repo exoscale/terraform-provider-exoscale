@@ -97,13 +97,10 @@ func (r *ResourceAIModel) Schema(ctx context.Context, _ resource.SchemaRequest, 
 				},
 			},
 			"huggingface_token": schema.StringAttribute{
-				Description:         "❗ The Hugging Face token used to download the model. It is not returned by the API: it is kept as configured and stays null after an import.",
-				MarkdownDescription: "❗ The Hugging Face token used to download the model. It is not returned by the API: it is kept as configured and stays null after an import.",
+				Description:         "The Hugging Face token used to download the model. It is only used at creation: changing it doesn't re-download the model. It is not returned by the API: it is kept as configured and stays null after an import.",
+				MarkdownDescription: "The Hugging Face token used to download the model. It is only used at creation: changing it doesn't re-download the model. It is not returned by the API: it is kept as configured and stays null after an import.",
 				Optional:            true,
 				Sensitive:           true,
-				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.RequiresReplace(),
-				},
 			},
 			"model_size": schema.Int64Attribute{
 				Description:         "The model size in bytes.",
@@ -305,7 +302,8 @@ func (r *ResourceAIModel) Read(ctx context.Context, req resource.ReadRequest, re
 }
 
 func (r *ResourceAIModel) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
-	// All attributes require replace but we still need to update timeouts block.
+	// Every other configurable attribute requires replace: Update is reached
+	// for a timeouts or huggingface_token change, which only update the state.
 	var plan ResourceAIModelModel
 
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)

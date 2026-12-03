@@ -20,10 +20,11 @@ import (
 // testAIZone is a zone where the AI service is available.
 const testAIZone = "at-vie-2"
 
-// aiModelTestdataSpec adds the model name to the testdata templates.
+// aiModelTestdataSpec adds the model settings to the testdata templates.
 type aiModelTestdataSpec struct {
 	testutils.TestdataSpec
-	Name string
+	Name             string
+	HuggingfaceToken string
 }
 
 func TestAIModel(t *testing.T) {
@@ -47,6 +48,9 @@ func TestAIModel(t *testing.T) {
 
 	testdataSpecUpdate := testdataSpecCreate
 	testdataSpecUpdate.Name = replacedName
+
+	testdataSpecToken := testdataSpecUpdate
+	testdataSpecToken.HuggingfaceToken = "hf_test"
 
 	var created, replaced exoscale.GetModelResponse
 
@@ -95,6 +99,20 @@ func TestAIModel(t *testing.T) {
 						}
 						return nil
 					},
+				),
+			},
+			{
+				// The token is only used at creation: setting it (e.g. after
+				// an import, where it is null) doesn't replace the model.
+				Config: testutils.ParseTestdataConfig("./testdata/002.ai_model.tf.tmpl", &testdataSpecToken),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction(r, plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttrPtr(r, "id", (*string)(&replaced.ID)),
+					resource.TestCheckResourceAttr(r, "huggingface_token", testdataSpecToken.HuggingfaceToken),
 				),
 			},
 			{

@@ -45,7 +45,7 @@ directory for complete configuration examples.
 
 ### Optional
 
-- `huggingface_token` (String, Sensitive) ❗ The Hugging Face token used to download the model. It is not returned by the API: it is kept as configured and stays null after an import.
+- `huggingface_token` (String, Sensitive) The Hugging Face token used to download the model. It is only used at creation: changing it doesn't re-download the model. It is not returned by the API: it is kept as configured and stays null after an import.
 - `timeouts` (Block, Optional) (see [below for nested schema](#nestedblock--timeouts))
 
 ### Read-Only
