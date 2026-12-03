@@ -13,6 +13,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
@@ -108,26 +109,41 @@ func (r *ResourceAIModel) Schema(ctx context.Context, _ resource.SchemaRequest, 
 				Description:         "The model size in bytes.",
 				MarkdownDescription: "The model size in bytes.",
 				Computed:            true,
+				PlanModifiers: []planmodifier.Int64{
+					int64planmodifier.UseStateForUnknown(),
+				},
 			},
 			"state": schema.StringAttribute{
 				Description:         "The model state (creating, downloading, created, ready, error).",
 				MarkdownDescription: "The model state (`creating`, `downloading`, `created`, `ready`, `error`).",
 				Computed:            true,
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
 			},
 			"lifecycle_status": schema.StringAttribute{
 				Description:         "The model lifecycle status (preview, active, deprecated, eol).",
 				MarkdownDescription: "The model lifecycle status (`preview`, `active`, `deprecated`, `eol`).",
 				Computed:            true,
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
 			},
 			"visibility": schema.StringAttribute{
 				Description:         "The model visibility (private, public).",
 				MarkdownDescription: "The model visibility (`private`, `public`).",
 				Computed:            true,
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
 			},
 			"deprecation_date": schema.StringAttribute{
 				Description:         "The model deprecation date.",
 				MarkdownDescription: "The model deprecation date.",
 				Computed:            true,
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
 			},
 			"created_at": schema.StringAttribute{
 				Description:         "The model creation date.",
@@ -141,6 +157,9 @@ func (r *ResourceAIModel) Schema(ctx context.Context, _ resource.SchemaRequest, 
 				Description:         "The model last update date.",
 				MarkdownDescription: "The model last update date.",
 				Computed:            true,
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
 			},
 		},
 		Blocks: map[string]schema.Block{
@@ -186,9 +205,6 @@ func (r *ResourceAIModel) Create(ctx context.Context, req resource.CreateRequest
 		return
 	}
 
-	tflog.Warn(ctx, "FAULTY OPERATION", map[string]any{
-		"operation": op,
-	})
 	plan.ID = types.StringValue(op.Reference.ID.String())
 	plan.ModelSize = types.Int64Null()
 	plan.State = types.StringNull()
