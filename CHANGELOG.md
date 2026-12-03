@@ -9,6 +9,10 @@ FEATURES:
 - `exoscale_security_group`: the `name` and `description` attributes are now updated in place. (#673)
 - `exoscale_security_group_rule`: new `ALL` value for protocol.
 
+BREAKING CHANGES:
+
+- `exoscale_security_group_rule`: `start_port`, `end_port`, `icmp_type` and `icmp_code` are rejected at plan with the `AH`, `ESP`, `GRE`, `IPIP` and `ALL` protocols, as the API does. They used to be silently not sent but kept in state: remove them from the configuration, check the [migration guide](docs/guides/migration-of-security-group-rule-from-v0_78_x-to-v0_79_x.md).
+
 BUG FIXES:
 
 - `exoscale_security_group`: state written by 0.69.0 and 0.69.1 no longer fails to load with "Unable to Upgrade Resource State". (#670)

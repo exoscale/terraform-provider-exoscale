@@ -1,0 +1,12 @@
+resource "exoscale_security_group" "test_sg" {
+  name = "terraform-provider-test-{{ .ID }}-portless"
+}
+
+resource "exoscale_security_group_rule" "test_rule" {
+  security_group_id = exoscale_security_group.test_sg.id
+  cidr              = "2.2.2.2/32"
+  type              = "INGRESS"
+  protocol          = "ESP"
+  start_port        = 80
+  end_port          = 80
+}

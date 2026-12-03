@@ -3,6 +3,7 @@ package security_group
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 
 	exoscale "github.com/exoscale/egoscale/v3"
@@ -34,6 +35,17 @@ Parent resource: [exoscale_security_group_rule](./security_group.md).`
 // Ensure provider defined types fully satisfy framework interfaces.
 var _ resource.Resource = &ResourceRule{}
 var _ resource.ResourceWithImportState = &ResourceRule{}
+var _ resource.ResourceWithValidateConfig = &ResourceRule{}
+
+// portlessProtocols accept neither a port range nor an ICMP type/code:
+// the API rejects the rule with a 400 when one is given.
+var portlessProtocols = []exoscale.AddRuleToSecurityGroupRequestProtocol{
+	exoscale.AddRuleToSecurityGroupRequestProtocolAh,
+	exoscale.AddRuleToSecurityGroupRequestProtocolEsp,
+	exoscale.AddRuleToSecurityGroupRequestProtocolGre,
+	exoscale.AddRuleToSecurityGroupRequestProtocolIpip,
+	exoscale.AddRuleToSecurityGroupRequestProtocolAll,
+}
 
 type ResourceRule struct {
 	client *exoscale.Client
@@ -212,7 +224,7 @@ func (r *ResourceRule) Schema(
 			},
 			"start_port": schema.Int64Attribute{
 				Description:         "start port",
-				MarkdownDescription: "❗A start port number in the `TCP`/`UDP` port range to match (conflicts with `icmp_type`/`icmp_code`).",
+				MarkdownDescription: "❗A start port number in the `TCP`/`UDP` port range to match (conflicts with `icmp_type`/`icmp_code`, not accepted with `AH`, `ESP`, `GRE`, `IPIP` or `ALL`).",
 				Optional:            true,
 				Computed:            true,
 				PlanModifiers: []planmodifier.Int64{
@@ -232,7 +244,7 @@ func (r *ResourceRule) Schema(
 			},
 			"end_port": schema.Int64Attribute{
 				Description:         "end port",
-				MarkdownDescription: "❗The end port number in the `TCP`/`UDP` port range to match (conflicts with `icmp_type`/`icmp_code`).",
+				MarkdownDescription: "❗The end port number in the `TCP`/`UDP` port range to match (conflicts with `icmp_type`/`icmp_code`, not accepted with `AH`, `ESP`, `GRE`, `IPIP` or `ALL`).",
 				Optional:            true,
 				Computed:            true,
 				PlanModifiers: []planmodifier.Int64{
@@ -297,6 +309,44 @@ func (r *ResourceRule) Schema(
 		Blocks: map[string]schema.Block{
 			"timeouts": timeouts.BlockAll(ctx),
 		},
+	}
+}
+
+// ValidateConfig rejects a port range or an ICMP type/code with a portless
+// protocol, as the API does, so the plan fails instead of the apply.
+func (r *ResourceRule) ValidateConfig(
+	ctx context.Context,
+	req resource.ValidateConfigRequest,
+	resp *resource.ValidateConfigResponse,
+) {
+	var config ResourceRuleModel
+
+	resp.Diagnostics.Append(req.Config.Get(ctx, &config)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	// Null is the TCP default, unknown cannot be checked yet.
+	if config.Protocol.IsNull() || config.Protocol.IsUnknown() {
+		return
+	}
+	protocol := strings.ToLower(config.Protocol.ValueString())
+	if !slices.Contains(portlessProtocols, exoscale.AddRuleToSecurityGroupRequestProtocol(protocol)) {
+		return
+	}
+
+	detail := "AH, ESP, GRE, IPIP and ALL protocols accept neither a port range nor an ICMP type/code, remove it from the configuration."
+	if !config.StartPort.IsNull() {
+		resp.Diagnostics.AddAttributeError(path.Root("start_port"), "start_port not accepted with protocol "+config.Protocol.ValueString(), detail)
+	}
+	if !config.EndPort.IsNull() {
+		resp.Diagnostics.AddAttributeError(path.Root("end_port"), "end_port not accepted with protocol "+config.Protocol.ValueString(), detail)
+	}
+	if !config.ICMPType.IsNull() {
+		resp.Diagnostics.AddAttributeError(path.Root("icmp_type"), "icmp_type not accepted with protocol "+config.Protocol.ValueString(), detail)
+	}
+	if !config.ICMPCode.IsNull() {
+		resp.Diagnostics.AddAttributeError(path.Root("icmp_code"), "icmp_code not accepted with protocol "+config.Protocol.ValueString(), detail)
 	}
 }
 
@@ -421,14 +471,7 @@ func (r *ResourceRule) Create(
 		return
 	}
 
-	portlessProtocols := map[exoscale.AddRuleToSecurityGroupRequestProtocol]bool{
-		exoscale.AddRuleToSecurityGroupRequestProtocolAh:   true,
-		exoscale.AddRuleToSecurityGroupRequestProtocolEsp:  true,
-		exoscale.AddRuleToSecurityGroupRequestProtocolGre:  true,
-		exoscale.AddRuleToSecurityGroupRequestProtocolIpip: true,
-		exoscale.AddRuleToSecurityGroupRequestProtocolAll:  true,
-	}
-	if !portlessProtocols[ruleReq.Protocol] {
+	if !slices.Contains(portlessProtocols, ruleReq.Protocol) {
 		switch {
 		case !plan.StartPort.IsUnknown() && !plan.EndPort.IsUnknown():
 			ruleReq.StartPort = plan.StartPort.ValueInt64()
@@ -576,7 +619,7 @@ func (r *ResourceRule) Read(
 		return
 	}
 
-	state.Description = types.StringValue(rule.Description)
+	utils.RefreshString(&state.Description, rule.Description)
 
 	// Type and Protocol are case insensitive, compare and keep same case
 	lowercaser := cases.Lower(language.Und)
@@ -603,6 +646,14 @@ func (r *ResourceRule) Read(
 	if rule.ICMP != nil {
 		state.ICMPType = types.Int64Value(rule.ICMP.Type)
 		state.ICMPCode = types.Int64Value(rule.ICMP.Code)
+	}
+	// Up to 0.78.x a port range or ICMP type/code set with a portless protocol
+	// was not sent to the API but kept in state: the API has none of them.
+	if slices.Contains(portlessProtocols, exoscale.AddRuleToSecurityGroupRequestProtocol(rule.Protocol)) {
+		state.StartPort = types.Int64Null()
+		state.EndPort = types.Int64Null()
+		state.ICMPType = types.Int64Null()
+		state.ICMPCode = types.Int64Null()
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)

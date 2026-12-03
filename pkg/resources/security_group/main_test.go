@@ -2,6 +2,7 @@ package security_group_test
 
 import (
 	"fmt"
+	"regexp"
 	"testing"
 	"time"
 
@@ -320,6 +321,46 @@ func TestSecurityGroup(t *testing.T) {
 					"type",
 					"protocol",
 				},
+			},
+		},
+	})
+}
+
+// TestSecurityGroupRulePortless covers a portless protocol rule: a port range
+// is rejected at plan, without it the rule is created with no port range nor
+// ICMP type/code.
+
+func Test_SecurityGroupRule_Portless(t *testing.T) {
+	t.Parallel()
+
+	rule := "exoscale_security_group_rule.test_rule"
+
+	testdataSpec := testutils.TestdataSpec{
+		ID:   time.Now().UnixNano(),
+		Zone: testutils.TestZoneName,
+	}
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testutils.AccPreCheck(t) },
+		ProtoV6ProviderFactories: testutils.TestAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			// 1 A port range with a portless protocol fails at plan.
+			{
+				Config:      testutils.ParseTestdataConfig("./testdata/005.portless_rule_with_port.tf.tmpl", &testdataSpec),
+				PlanOnly:    true,
+				ExpectError: regexp.MustCompile(`start_port not accepted with protocol ESP`),
+			},
+			// 2 Without the port range, the rule is created.
+			{
+				Config: testutils.ParseTestdataConfig("./testdata/006.portless_rule.tf.tmpl", &testdataSpec),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttrSet(rule, "id"),
+					resource.TestCheckResourceAttr(rule, "protocol", "ESP"),
+					resource.TestCheckNoResourceAttr(rule, "start_port"),
+					resource.TestCheckNoResourceAttr(rule, "end_port"),
+					resource.TestCheckNoResourceAttr(rule, "icmp_type"),
+					resource.TestCheckNoResourceAttr(rule, "icmp_code"),
+				),
 			},
 		},
 	})
