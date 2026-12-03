@@ -141,7 +141,7 @@ func (r *ResourceRule) Schema(
 			},
 			"protocol": schema.StringAttribute{
 				Description:         "the network protocol to match",
-				MarkdownDescription: "❗ The network protocol to match (`TCP`, `UDP`, `ICMP`, `ICMPv6`, `AH`, `ESP`, `GRE` or `IPIP`)",
+				MarkdownDescription: "❗ The network protocol to match (`TCP`, `UDP`, `ICMP`, `ICMPv6`, `AH`, `ESP`, `GRE`, `IPIP` or `ALL`)",
 				Optional:            true,
 				Computed:            true,
 				Default:             stringdefault.StaticString("TCP"),
@@ -158,6 +158,7 @@ func (r *ResourceRule) Schema(
 						string(exoscale.AddRuleToSecurityGroupRequestProtocolIpip),
 						string(exoscale.AddRuleToSecurityGroupRequestProtocolTCP),
 						string(exoscale.AddRuleToSecurityGroupRequestProtocolUDP),
+						string(exoscale.AddRuleToSecurityGroupRequestProtocolAll),
 					),
 				},
 			},
@@ -425,6 +426,7 @@ func (r *ResourceRule) Create(
 		exoscale.AddRuleToSecurityGroupRequestProtocolEsp:  true,
 		exoscale.AddRuleToSecurityGroupRequestProtocolGre:  true,
 		exoscale.AddRuleToSecurityGroupRequestProtocolIpip: true,
+		exoscale.AddRuleToSecurityGroupRequestProtocolAll:  true,
 	}
 	if !portlessProtocols[ruleReq.Protocol] {
 		switch {

@@ -22,6 +22,7 @@ func TestSecurityGroup(t *testing.T) {
 	rule1 := "exoscale_security_group_rule.test_rule_1"
 	rule2 := "exoscale_security_group_rule.test_rule_2"
 	rule3 := "exoscale_security_group_rule.test_rule_3"
+	rule4 := "exoscale_security_group_rule.test_rule_4"
 
 	testdataSpec := testutils.TestdataSpec{
 		ID:   time.Now().UnixNano(),
@@ -154,6 +155,7 @@ func TestSecurityGroup(t *testing.T) {
 			// - rule 1 (cidr & ports)
 			// - rule 2 (public sg & icmp)
 			// - add aux SG and rule 3 with user sg and default flow direction
+			// - rule 4 (cidr & ALL protocol, no ports nor ICMP)
 			{
 				Config: testutils.ParseTestdataConfig(
 					"./testdata/004.add_rules.tf.tmpl",
@@ -241,6 +243,26 @@ func TestSecurityGroup(t *testing.T) {
 						"end_port",
 						"8081",
 					),
+					resource.TestCheckResourceAttrSet(rule4, "id"),
+					resource.TestCheckResourceAttr(
+						rule4,
+						"cidr",
+						"2.2.2.2/32",
+					),
+					resource.TestCheckResourceAttr(
+						rule4,
+						"type",
+						"INGRESS",
+					),
+					resource.TestCheckResourceAttr(
+						rule4,
+						"protocol",
+						"ALL",
+					),
+					resource.TestCheckNoResourceAttr(rule4, "start_port"),
+					resource.TestCheckNoResourceAttr(rule4, "end_port"),
+					resource.TestCheckNoResourceAttr(rule4, "icmp_type"),
+					resource.TestCheckNoResourceAttr(rule4, "icmp_code"),
 				),
 			},
 			// Import SG
@@ -266,6 +288,27 @@ func TestSecurityGroup(t *testing.T) {
 							"%s@%s",
 							s.RootModule().Resources[sg].Primary.ID,
 							s.RootModule().Resources[rule1].Primary.ID,
+						), nil
+					}
+				}(),
+				ImportState:       true,
+				ImportStateVerify: true,
+				ImportStateVerifyIgnore: []string{
+					// type and protocol are case insensitive,
+					// refresh after import cannot ignore case as state is empty
+					"type",
+					"protocol",
+				},
+			},
+			// Import SG rule with ALL protocol
+			{
+				ResourceName: rule4,
+				ImportStateIdFunc: func() resource.ImportStateIdFunc {
+					return func(s *terraform.State) (string, error) {
+						return fmt.Sprintf(
+							"%s@%s",
+							s.RootModule().Resources[sg].Primary.ID,
+							s.RootModule().Resources[rule4].Primary.ID,
 						), nil
 					}
 				}(),
