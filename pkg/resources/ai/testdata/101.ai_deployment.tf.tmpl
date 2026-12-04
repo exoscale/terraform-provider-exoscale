@@ -1,7 +1,8 @@
 resource "exoscale_ai_model" "test" {
   zone = "{{ .Zone }}"
-  {{/* Tiny public safetensors model, to keep the download negligible. */}}
-  name = "hf-internal-testing/tiny-random-LlamaForCausalLM"
+  {{/* Tiny random model whose attention heads are wide enough for vLLM
+       (head_dim 64). */}}
+  name = "hmellor/tiny-random-LlamaForCausalLM"
 }
 
 resource "exoscale_ai_deployment" "test" {
