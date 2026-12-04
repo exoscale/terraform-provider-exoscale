@@ -3,6 +3,7 @@ package ai
 import (
 	"context"
 	"errors"
+	"strings"
 
 	exoscale "github.com/exoscale/egoscale/v3"
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
@@ -327,7 +328,12 @@ func (r *ResourceAIDeployment) Read(ctx context.Context, req resource.ReadReques
 	if deployment.Model != nil {
 		utils.RefreshString(&state.ModelID, deployment.Model.ID.String())
 	}
-	utils.RefreshString(&state.GpuType, deployment.GpuType)
+	// The API returns the GPU type in uppercase (GPU3080TI) while it is listed
+	// and documented in lowercase (gpu3080ti): the configured value is kept
+	// when it matches, lowercase is used otherwise (e.g. after an import).
+	if !strings.EqualFold(state.GpuType.ValueString(), deployment.GpuType) {
+		state.GpuType = types.StringValue(strings.ToLower(deployment.GpuType))
+	}
 	utils.RefreshInt64(&state.GpuCount, deployment.GpuCount)
 	utils.RefreshInt64(&state.Replicas, deployment.Replicas)
 	utils.RefreshString(&state.InferenceEngineVersion, string(deployment.InferenceEngineVersion))
