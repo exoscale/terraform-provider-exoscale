@@ -396,8 +396,9 @@ func (r *ResourceAIDeployment) Update(ctx context.Context, req resource.UpdateRe
 	}
 
 	if !plan.InferenceEngineParameters.Equal(state.InferenceEngineParameters) {
-		// TODO(egoscale): the parameters can't be cleared, an empty list is
-		// omitted from the request (omitempty).
+		// TODO(egoscale): emptied parameters cannot be expressed,
+		// UpdateDeploymentRequest.InferenceEngineParameters is a plain slice with
+		// omitempty: removing all of them leaves a perpetual diff (-> null).
 		if !plan.InferenceEngineParameters.IsNull() && !plan.InferenceEngineParameters.IsUnknown() {
 			resp.Diagnostics.Append(plan.InferenceEngineParameters.ElementsAs(ctx, &request.InferenceEngineParameters, false)...)
 			if resp.Diagnostics.HasError() {
