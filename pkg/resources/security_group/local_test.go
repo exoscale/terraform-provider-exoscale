@@ -15,3 +15,8 @@ func TestSecurityGroupLocal(t *testing.T) {
 	testutils.LoadLocalCreds(t, *flagAccount)
 	TestSecurityGroup(t)
 }
+
+func TestSecurityGroupRulePortlessLocal(t *testing.T) {
+	testutils.LoadLocalCreds(t, *flagAccount)
+	Test_SecurityGroupRule_Portless(t)
+}
