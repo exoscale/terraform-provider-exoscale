@@ -241,13 +241,6 @@ func (r *ResourceAIDeployment) Create(ctx context.Context, req resource.CreateRe
 		return
 	}
 
-	op, err = client.Wait(ctx, op, exoscale.OperationStateSuccess)
-	if err != nil {
-		resp.Diagnostics.AddError("create AI deployment operation failed", err.Error())
-		return
-	}
-
-	plan.ID = types.StringValue(op.Reference.ID.String())
 	if plan.InferenceEngineVersion.IsUnknown() {
 		plan.InferenceEngineVersion = types.StringNull()
 	}
@@ -258,10 +251,16 @@ func (r *ResourceAIDeployment) Create(ctx context.Context, req resource.CreateRe
 	plan.CreatedAt = types.StringNull()
 	plan.UpdatedAt = types.StringNull()
 
-	// Save the deployment right away: if the lookup below fails, the
-	// deployment is kept in the state (tainted) instead of being orphaned.
+	// Save the deployment before waiting: it exists even if the operation fails,
+	// it is kept in the state (tainted) instead of being orphaned.
+	plan.ID = types.StringValue(op.Reference.ID.String())
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	if _, err := client.Wait(ctx, op, exoscale.OperationStateSuccess); err != nil {
+		resp.Diagnostics.AddError("create AI deployment operation failed", err.Error())
 		return
 	}
 

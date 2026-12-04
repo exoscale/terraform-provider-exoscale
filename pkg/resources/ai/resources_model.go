@@ -196,13 +196,6 @@ func (r *ResourceAIModel) Create(ctx context.Context, req resource.CreateRequest
 		return
 	}
 
-	op, err = client.Wait(ctx, op, exoscale.OperationStateSuccess)
-	if err != nil {
-		resp.Diagnostics.AddError("create AI model operation failed", err.Error())
-		return
-	}
-
-	plan.ID = types.StringValue(op.Reference.ID.String())
 	plan.ModelSize = types.Int64Null()
 	plan.State = types.StringNull()
 	plan.LifecycleStatus = types.StringNull()
@@ -211,10 +204,16 @@ func (r *ResourceAIModel) Create(ctx context.Context, req resource.CreateRequest
 	plan.CreatedAt = types.StringNull()
 	plan.UpdatedAt = types.StringNull()
 
-	// Save the model right away: if the lookup below fails, the model is
-	// kept in the state (tainted) instead of being orphaned.
+	// Save the model before waiting: it exists even if the operation fails,
+	// it is kept in the state (tainted) instead of being orphaned.
+	plan.ID = types.StringValue(op.Reference.ID.String())
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	if _, err := client.Wait(ctx, op, exoscale.OperationStateSuccess); err != nil {
+		resp.Diagnostics.AddError("create AI model operation failed", err.Error())
 		return
 	}
 
