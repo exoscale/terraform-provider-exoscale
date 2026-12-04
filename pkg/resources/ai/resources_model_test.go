@@ -28,7 +28,6 @@ type aiModelTestdataSpec struct {
 }
 
 func TestAIModel(t *testing.T) {
-	t.Skip("AI acc test disabled, will be enabled soon")
 	t.Parallel()
 
 	r := "exoscale_ai_model.test"
