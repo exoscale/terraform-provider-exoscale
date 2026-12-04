@@ -8,9 +8,9 @@ FEATURES:
 - Integration of egoscale logs with tflog (#668)
 - `exoscale_security_group`: the `name` and `description` attributes are now updated in place. (#673)
 - `exoscale_security_group_rule`: new `ALL` value for protocol. #674
-- Dedicated Inference: add `exoscale_ai_model` resource to manage AI models.
-- Dedicated Inference: add `exoscale_ai_deployment` resource to manage AI model deployments on GPU instances.
-- Dedicated Inference: add `exoscale_ai_api_key` resource.
+- Dedicated Inference: add `exoscale_ai_model` resource to manage AI models. #632
+- Dedicated Inference: add `exoscale_ai_deployment` resource to manage AI model deployments on GPU instances. #632
+- Dedicated Inference: add `exoscale_ai_api_key` resource. #632
 
 BREAKING CHANGES:
 
