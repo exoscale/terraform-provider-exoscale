@@ -18,6 +18,11 @@ From v0.79.0, `terraform plan` rejects such a rule, with an error such as:
 Error: start_port not accepted with protocol ESP
 ```
 
+`terraform plan` also rejects a rule whose port range or ICMP type/code does not match its protocol:
+
+- a `start_port`/`end_port` with the `ICMP` and `ICMPv6` protocols,
+- an `icmp_type`/`icmp_code` with the `TCP` and `UDP` protocols, `TCP` being the default when `protocol` is not set.
+
 Only the configuration needs to change: no rule is recreated, and no `terraform state` operation is needed.
 
 ~> **Note:** Before migrating resources you need to ensure you use the latest version of Terraform and have a clean configuration.
@@ -52,7 +57,37 @@ resource "exoscale_security_group_rule" "my_rule" {
 
 The next refresh drops the removed values from the Terraform state, so that it matches the rule on Exoscale. References to them, e.g. `exoscale_security_group_rule.my_rule.start_port`, now return `null`.
 
-Rules of the `TCP`, `UDP`, `ICMP` and `ICMPv6` protocols are not affected.
+### No Port with `ICMP` and `ICMPv6`, No ICMP Type/Code with `TCP` and `UDP`
+
+`ICMP` and `ICMPv6` rules match an ICMP type/code: remove `start_port` and `end_port` from them. `TCP` and `UDP` rules match a port range: remove `icmp_type` and `icmp_code` from them, including from the rules without `protocol`, which default to `TCP`.
+
+**Before (v0.78.x):**
+```hcl
+resource "exoscale_security_group_rule" "my_rule" {
+  security_group_id = exoscale_security_group.my_security_group.id
+  type              = "INGRESS"
+  protocol          = "ICMP"
+  cidr              = "203.0.113.0/24"
+  icmp_type         = 8
+  icmp_code         = 0
+  start_port        = 80
+  end_port          = 80
+}
+```
+
+**After (v0.79.x):**
+```hcl
+resource "exoscale_security_group_rule" "my_rule" {
+  security_group_id = exoscale_security_group.my_security_group.id
+  type              = "INGRESS"
+  protocol          = "ICMP"
+  cidr              = "203.0.113.0/24"
+  icmp_type         = 8
+  icmp_code         = 0
+}
+```
+
+Rules whose port range or ICMP type/code matches their protocol are not affected.
 
 ## Migration Steps
 
@@ -71,7 +106,13 @@ terraform {
 
 ### 2. Update Your Configuration
 
-For every `exoscale_security_group_rule` resource with an `AH`, `ESP`, `GRE`, `IPIP` or `ALL` protocol, remove the `start_port`, `end_port`, `icmp_type` and `icmp_code` arguments, as shown above.
+For every `exoscale_security_group_rule` resource:
+
+- with an `AH`, `ESP`, `GRE`, `IPIP` or `ALL` protocol, remove the `start_port`, `end_port`, `icmp_type` and `icmp_code` arguments,
+- with an `ICMP` or `ICMPv6` protocol, remove the `start_port` and `end_port` arguments,
+- with a `TCP` or `UDP` protocol, or no `protocol`, remove the `icmp_type` and `icmp_code` arguments,
+
+as shown above.
 
 ### 3. Verify Changes
 

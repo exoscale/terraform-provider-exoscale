@@ -224,7 +224,7 @@ func (r *ResourceRule) Schema(
 			},
 			"start_port": schema.Int64Attribute{
 				Description:         "start port",
-				MarkdownDescription: "❗A start port number in the `TCP`/`UDP` port range to match (conflicts with `icmp_type`/`icmp_code`, not accepted with `AH`, `ESP`, `GRE`, `IPIP` or `ALL`).",
+				MarkdownDescription: "❗A start port number in the `TCP`/`UDP` port range to match (conflicts with `icmp_type`/`icmp_code`, only accepted with `TCP` or `UDP`).",
 				Optional:            true,
 				Computed:            true,
 				PlanModifiers: []planmodifier.Int64{
@@ -244,7 +244,7 @@ func (r *ResourceRule) Schema(
 			},
 			"end_port": schema.Int64Attribute{
 				Description:         "end port",
-				MarkdownDescription: "❗The end port number in the `TCP`/`UDP` port range to match (conflicts with `icmp_type`/`icmp_code`, not accepted with `AH`, `ESP`, `GRE`, `IPIP` or `ALL`).",
+				MarkdownDescription: "❗The end port number in the `TCP`/`UDP` port range to match (conflicts with `icmp_type`/`icmp_code`, only accepted with `TCP` or `UDP`).",
 				Optional:            true,
 				Computed:            true,
 				PlanModifiers: []planmodifier.Int64{
@@ -267,7 +267,7 @@ func (r *ResourceRule) Schema(
 			},
 			"icmp_type": schema.Int64Attribute{
 				Description:         "ICMP/ICMPv6 type",
-				MarkdownDescription: "❗An ICMP/ICMPv6 [type](https://en.wikipedia.org/wiki/Internet_Control_Message_Protocol#Control_messages) to match.",
+				MarkdownDescription: "❗An ICMP/ICMPv6 [type](https://en.wikipedia.org/wiki/Internet_Control_Message_Protocol#Control_messages) to match (only accepted with `ICMP` or `ICMPv6`).",
 				Optional:            true,
 				Computed:            true,
 				PlanModifiers: []planmodifier.Int64{
@@ -287,7 +287,7 @@ func (r *ResourceRule) Schema(
 			},
 			"icmp_code": schema.Int64Attribute{
 				Description:         "ICMP/ICMPv6 code",
-				MarkdownDescription: "❗An ICMP/ICMPv6 [code](https://en.wikipedia.org/wiki/Internet_Control_Message_Protocol#Control_messages) to match.",
+				MarkdownDescription: "❗An ICMP/ICMPv6 [code](https://en.wikipedia.org/wiki/Internet_Control_Message_Protocol#Control_messages) to match (only accepted with `ICMP` or `ICMPv6`).",
 				Optional:            true,
 				Computed:            true,
 				PlanModifiers: []planmodifier.Int64{
@@ -312,8 +312,9 @@ func (r *ResourceRule) Schema(
 	}
 }
 
-// ValidateConfig rejects a port range or an ICMP type/code with a portless
-// protocol, as the API does, so the plan fails instead of the apply.
+// ValidateConfig rejects a port range or an ICMP type/code that the protocol
+// does not match: none with a portless protocol, no port range with ICMP/ICMPv6,
+// no ICMP type/code with TCP/UDP.
 func (r *ResourceRule) ValidateConfig(
 	ctx context.Context,
 	req resource.ValidateConfigRequest,
@@ -326,27 +327,51 @@ func (r *ResourceRule) ValidateConfig(
 		return
 	}
 
-	// Null is the TCP default, unknown cannot be checked yet.
-	if config.Protocol.IsNull() || config.Protocol.IsUnknown() {
+	// Unknown cannot be checked yet.
+	if config.Protocol.IsUnknown() {
 		return
 	}
-	protocol := strings.ToLower(config.Protocol.ValueString())
-	if !slices.Contains(portlessProtocols, exoscale.AddRuleToSecurityGroupRequestProtocol(protocol)) {
-		return
+	// Null is the TCP default: stringdefault applies at plan, not in config.
+	protocolName := "TCP"
+	if !config.Protocol.IsNull() {
+		protocolName = config.Protocol.ValueString()
 	}
+	protocol := exoscale.AddRuleToSecurityGroupRequestProtocol(strings.ToLower(protocolName))
 
-	detail := "AH, ESP, GRE, IPIP and ALL protocols accept neither a port range nor an ICMP type/code, remove it from the configuration."
-	if !config.StartPort.IsNull() {
-		resp.Diagnostics.AddAttributeError(path.Root("start_port"), "start_port not accepted with protocol "+config.Protocol.ValueString(), detail)
-	}
-	if !config.EndPort.IsNull() {
-		resp.Diagnostics.AddAttributeError(path.Root("end_port"), "end_port not accepted with protocol "+config.Protocol.ValueString(), detail)
-	}
-	if !config.ICMPType.IsNull() {
-		resp.Diagnostics.AddAttributeError(path.Root("icmp_type"), "icmp_type not accepted with protocol "+config.Protocol.ValueString(), detail)
-	}
-	if !config.ICMPCode.IsNull() {
-		resp.Diagnostics.AddAttributeError(path.Root("icmp_code"), "icmp_code not accepted with protocol "+config.Protocol.ValueString(), detail)
+	switch {
+	case slices.Contains(portlessProtocols, protocol):
+		detail := "AH, ESP, GRE, IPIP and ALL protocols accept neither a port range nor an ICMP type/code, remove it from the configuration."
+		if !config.StartPort.IsNull() {
+			resp.Diagnostics.AddAttributeError(path.Root("start_port"), "start_port not accepted with protocol "+protocolName, detail)
+		}
+		if !config.EndPort.IsNull() {
+			resp.Diagnostics.AddAttributeError(path.Root("end_port"), "end_port not accepted with protocol "+protocolName, detail)
+		}
+		if !config.ICMPType.IsNull() {
+			resp.Diagnostics.AddAttributeError(path.Root("icmp_type"), "icmp_type not accepted with protocol "+protocolName, detail)
+		}
+		if !config.ICMPCode.IsNull() {
+			resp.Diagnostics.AddAttributeError(path.Root("icmp_code"), "icmp_code not accepted with protocol "+protocolName, detail)
+		}
+
+	case protocol == exoscale.AddRuleToSecurityGroupRequestProtocolICMP,
+		protocol == exoscale.AddRuleToSecurityGroupRequestProtocolIcmpv6:
+		detail := "ICMP and ICMPv6 protocols match an ICMP type/code, not a port range, remove it from the configuration."
+		if !config.StartPort.IsNull() {
+			resp.Diagnostics.AddAttributeError(path.Root("start_port"), "start_port not accepted with protocol "+protocolName, detail)
+		}
+		if !config.EndPort.IsNull() {
+			resp.Diagnostics.AddAttributeError(path.Root("end_port"), "end_port not accepted with protocol "+protocolName, detail)
+		}
+
+	default: // TCP, UDP
+		detail := "TCP and UDP protocols match a port range, not an ICMP type/code, remove it from the configuration."
+		if !config.ICMPType.IsNull() {
+			resp.Diagnostics.AddAttributeError(path.Root("icmp_type"), "icmp_type not accepted with protocol "+protocolName, detail)
+		}
+		if !config.ICMPCode.IsNull() {
+			resp.Diagnostics.AddAttributeError(path.Root("icmp_code"), "icmp_code not accepted with protocol "+protocolName, detail)
+		}
 	}
 }
 
