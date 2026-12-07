@@ -38,3 +38,10 @@ resource "exoscale_security_group_rule" "test_rule_3" {
   start_port             = 8080
   end_port               = 8081
 }
+
+resource "exoscale_security_group_rule" "test_rule_4" {
+  security_group_id = exoscale_security_group.test_sg.id
+  cidr              = "2.2.2.2/32"
+  type              = "INGRESS"
+  protocol          = "ALL"
+}

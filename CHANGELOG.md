@@ -7,6 +7,12 @@ FEATURES:
 - `exoscale_instance_pool` resource and data sources: new `private` attribute, for pools whose instances have no public IP address. Changing it replaces the pool. (#671)
 - Integration of egoscale logs with tflog (#668)
 - `exoscale_security_group`: the `name` and `description` attributes are now updated in place. (#673)
+- `exoscale_security_group_rule`: new `ALL` value for protocol. #674
+
+BREAKING CHANGES:
+
+- `exoscale_security_group_rule`: `start_port`, `end_port`, `icmp_type` and `icmp_code` are rejected at plan with the `AH`, `ESP`, `GRE`, `IPIP` and `ALL` protocols, as the API does. They used to be silently not sent but kept in state: remove them from the configuration, check the [migration guide](docs/guides/migration-of-security-group-rule-from-v0_78_x-to-v0_79_x.md). #674
+- `exoscale_security_group_rule`: `start_port` and `end_port` are rejected at plan with the `ICMP` and `ICMPv6` protocols, `icmp_type` and `icmp_code` with the `TCP` (the default) and `UDP` protocols: remove them from the configuration, check the [migration guide](docs/guides/migration-of-security-group-rule-from-v0_78_x-to-v0_79_x.md). #674
 
 BUG FIXES:
 
