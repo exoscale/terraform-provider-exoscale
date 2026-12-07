@@ -330,7 +330,7 @@ func TestSecurityGroup(t *testing.T) {
 // is rejected at plan, without it the rule is created with no port range nor
 // ICMP type/code.
 
-func Test_SecurityGroupRule_Portless(t *testing.T) {
+func TestSecurityGroupRulePortless(t *testing.T) {
 	t.Parallel()
 
 	rule := "exoscale_security_group_rule.test_rule"
