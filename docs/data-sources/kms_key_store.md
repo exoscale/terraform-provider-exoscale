@@ -3,13 +3,13 @@
 page_title: "exoscale_kms_key_store Data Source - terraform-provider-exoscale"
 subcategory: ""
 description: |-
-  [BETA] Fetch an Exoscale KMS https://community.exoscale.com/product/security/kms/ External Key Store.
+  Fetch an Exoscale KMS https://community.exoscale.com/product/security/kms/ External Key Store.
   Corresponding resource: exoscalekmskey_store ../resources/kms_key_store.md.
 ---
 
 # exoscale_kms_key_store (Data Source)
 
-[BETA] Fetch an Exoscale [KMS](https://community.exoscale.com/product/security/kms/) External Key Store.
+Fetch an Exoscale [KMS](https://community.exoscale.com/product/security/kms/) External Key Store.
 
 Corresponding resource: [exoscale_kms_key_store](../resources/kms_key_store.md).
 

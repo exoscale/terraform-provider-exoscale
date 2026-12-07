@@ -8,6 +8,10 @@ FEATURES:
 - Integration of egoscale logs with tflog (#668)
 - `exoscale_security_group`: the `name` and `description` attributes are now updated in place. (#673)
 
+IMPROVEMENTS:
+
+- KMS External Key Store (XKS) is no longer beta: `exoscale_kms_key_store` resource and data source, and the `xks` attribute of `exoscale_kms_key`.
+
 BUG FIXES:
 
 - `exoscale_security_group`: state written by 0.69.0 and 0.69.1 no longer fails to load with "Unable to Upgrade Resource State". (#670)

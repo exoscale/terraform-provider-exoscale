@@ -195,8 +195,8 @@ func (r *ResourceKMSKey) Schema(ctx context.Context, _ resource.SchemaRequest, r
 				},
 			},
 			"xks": schema.SingleNestedAttribute{
-				MarkdownDescription: "❗ [BETA] Back the key with a key held in an External Key Store. Only `usage = \"encrypt-decrypt\"`, `key_spec = \"AES_256\"` and single-zone keys are supported.",
-				Description:         "[BETA] Back the key with a key held in an External Key Store. Only usage encrypt-decrypt, key_spec AES_256 and single-zone keys are supported.",
+				MarkdownDescription: "❗ Back the key with a key held in an External Key Store. Only `usage = \"encrypt-decrypt\"`, `key_spec = \"AES_256\"` and single-zone keys are supported.",
+				Description:         "Back the key with a key held in an External Key Store. Only usage encrypt-decrypt, key_spec AES_256 and single-zone keys are supported.",
 				Optional:            true,
 				PlanModifiers: []planmodifier.Object{
 					objectplanmodifier.RequiresReplace(),

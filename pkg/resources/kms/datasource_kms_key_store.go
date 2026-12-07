@@ -20,7 +20,7 @@ import (
 	"github.com/exoscale/terraform-provider-exoscale/pkg/utils"
 )
 
-const dataSourceKMSKeyStoreDescription = `[BETA] Fetch an Exoscale [KMS](https://community.exoscale.com/product/security/kms/) External Key Store.
+const dataSourceKMSKeyStoreDescription = `Fetch an Exoscale [KMS](https://community.exoscale.com/product/security/kms/) External Key Store.
 
 Corresponding resource: [exoscale_kms_key_store](../resources/kms_key_store.md).`
 
