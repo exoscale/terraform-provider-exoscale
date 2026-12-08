@@ -3,6 +3,7 @@ package sks
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	exoscale "github.com/exoscale/egoscale/v3"
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
@@ -351,8 +352,8 @@ func (d *DataSourceNodepool) Read(ctx context.Context, req datasource.ReadReques
 	state.State = types.StringValue(string(nodepool.State))
 	state.Version = types.StringValue(nodepool.Version)
 	state.IPv6 = types.BoolValue(nodepool.PublicIPAssignment == exoscale.SKSNodepoolPublicIPAssignmentDual)
-	state.StorageLVM = types.BoolValue(in(nodepool.Addons, sksNodepoolAddonStorageLVM))
-	state.NvidiaMigProfile = optionalString(sksNodepoolMIGProfile(nodepool.NvidiaMigProfiles))
+	state.StorageLVM = types.BoolValue(slices.Contains(nodepool.Addons, sksNodepoolAddonStorageLVM))
+	state.NvidiaMigProfile = utils.OptionalString(sksNodepoolMIGProfile(nodepool.NvidiaMigProfiles))
 	state.NvidiaDraDriver = types.BoolValue(nodepool.NvidiaDraDriver != nil && *nodepool.NvidiaDraDriver)
 	state.IPForwarding = types.BoolValue(nodepool.IPForwarding != nil && *nodepool.IPForwarding)
 
@@ -419,7 +420,7 @@ func (d *DataSourceNodepool) Read(ctx context.Context, req datasource.ReadReques
 	state.KubeletImageGC = types.ObjectNull(kubeletGCAttrTypes())
 	if nodepool.KubeletImageGC != nil {
 		obj, d := types.ObjectValueFrom(ctx, kubeletGCAttrTypes(), kubeletGCModel{
-			MinAge:        optionalString(nodepool.KubeletImageGC.MinAge),
+			MinAge:        utils.OptionalString(nodepool.KubeletImageGC.MinAge),
 			HighThreshold: types.Int64Value(nodepool.KubeletImageGC.HighThreshold),
 			LowThreshold:  types.Int64Value(nodepool.KubeletImageGC.LowThreshold),
 		})

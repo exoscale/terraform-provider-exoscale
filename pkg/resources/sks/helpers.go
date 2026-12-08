@@ -5,43 +5,12 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
 	v3 "github.com/exoscale/egoscale/v3"
-	"github.com/hashicorp/terraform-plugin-framework/types"
 )
-
-// in returns true if v is found in list.
-func in(list []string, v string) bool {
-	for i := range list {
-		if list[i] == v {
-			return true
-		}
-	}
-
-	return false
-}
-
-// defaultBool returns the value of the bool pointer v if not nil, otherwise the
-// default value specified.
-func defaultBool(v *bool, def bool) bool {
-	if v != nil {
-		return *v
-	}
-
-	return def
-}
-
-// optionalString returns a null types.String for an empty string, a value
-// otherwise.
-func optionalString(s string) types.String {
-	if s == "" {
-		return types.StringNull()
-	}
-
-	return types.StringValue(s)
-}
 
 // SKSClusterCertificates holds an SKS Cluster related CA certificates.
 type SKSClusterCertificates struct {
@@ -225,7 +194,7 @@ func sksNodepoolMIGProfiles(family, profile string) (*v3.NvidiaMigProfiles, erro
 		)
 	}
 
-	if !in(values, profile) {
+	if !slices.Contains(values, profile) {
 		return nil, fmt.Errorf(
 			"unsupported MIG profile %q for instance type family %q; supported profiles are %s",
 			profile, family, strings.Join(values, ", "),

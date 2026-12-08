@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/md5" //nolint:gosec // used only to derive a stable synthetic data source ID, not for security purposes
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -366,8 +367,8 @@ func (d *DataSourceNodepoolList) Read(ctx context.Context, req datasource.ReadRe
 				State:            types.StringValue(string(nodepool.State)),
 				Version:          types.StringValue(nodepool.Version),
 				IPv6:             types.BoolValue(nodepool.PublicIPAssignment == exoscale.SKSNodepoolPublicIPAssignmentDual),
-				StorageLVM:       types.BoolValue(in(nodepool.Addons, sksNodepoolAddonStorageLVM)),
-				NvidiaMigProfile: optionalString(sksNodepoolMIGProfile(nodepool.NvidiaMigProfiles)),
+				StorageLVM:       types.BoolValue(slices.Contains(nodepool.Addons, sksNodepoolAddonStorageLVM)),
+				NvidiaMigProfile: utils.OptionalString(sksNodepoolMIGProfile(nodepool.NvidiaMigProfiles)),
 				NvidiaDraDriver:  types.BoolValue(nodepool.NvidiaDraDriver != nil && *nodepool.NvidiaDraDriver),
 				IPForwarding:     types.BoolValue(nodepool.IPForwarding != nil && *nodepool.IPForwarding),
 			}
@@ -435,7 +436,7 @@ func (d *DataSourceNodepoolList) Read(ctx context.Context, req datasource.ReadRe
 			item.KubeletImageGC = types.ObjectNull(kubeletGCAttrTypes())
 			if nodepool.KubeletImageGC != nil {
 				obj, d := types.ObjectValueFrom(ctx, kubeletGCAttrTypes(), kubeletGCModel{
-					MinAge:        optionalString(nodepool.KubeletImageGC.MinAge),
+					MinAge:        utils.OptionalString(nodepool.KubeletImageGC.MinAge),
 					HighThreshold: types.Int64Value(nodepool.KubeletImageGC.HighThreshold),
 					LowThreshold:  types.Int64Value(nodepool.KubeletImageGC.LowThreshold),
 				})

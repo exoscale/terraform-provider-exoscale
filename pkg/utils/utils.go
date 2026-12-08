@@ -33,17 +33,6 @@ func IDString(d IDStringer, name string) string {
 	return fmt.Sprintf("%s (ID = %s)", name, id)
 }
 
-// In returns true if v is found in list.
-func In(list []string, v string) bool {
-	for i := range list {
-		if list[i] == v {
-			return true
-		}
-	}
-
-	return false
-}
-
 // DefaultString returns the value of the string pointer v if not nil, otherwise the default value specified.
 func DefaultString(v *string, def string) string {
 	if v != nil {

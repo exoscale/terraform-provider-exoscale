@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/md5" //nolint:gosec // used only to derive a stable synthetic data source ID, not for security purposes
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -291,10 +292,10 @@ func (d *DataSourceClusterList) Read(ctx context.Context, req datasource.ReadReq
 			item.DefaultSecurityGroupID = types.StringValue(cluster.DefaultSecurityGroupID.String())
 		}
 
-		item.ExoscaleCCM = types.BoolValue(in(cluster.Addons, sksClusterAddonExoscaleCCM))
-		item.ExoscaleCSI = types.BoolValue(in(cluster.Addons, sksClusterAddonExoscaleCSI))
-		item.MetricsServer = types.BoolValue(in(cluster.Addons, sksClusterAddonMS))
-		item.EnableKarpenter = types.BoolValue(in(cluster.Addons, sksClusterAddonKarpenter))
+		item.ExoscaleCCM = types.BoolValue(slices.Contains(cluster.Addons, sksClusterAddonExoscaleCCM))
+		item.ExoscaleCSI = types.BoolValue(slices.Contains(cluster.Addons, sksClusterAddonExoscaleCSI))
+		item.MetricsServer = types.BoolValue(slices.Contains(cluster.Addons, sksClusterAddonMS))
+		item.EnableKarpenter = types.BoolValue(slices.Contains(cluster.Addons, sksClusterAddonKarpenter))
 
 		item.AllowedNetworks = types.SetNull(types.StringType)
 		if cluster.AllowedNetworks != nil {

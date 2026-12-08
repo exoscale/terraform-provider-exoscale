@@ -3,6 +3,7 @@ package instance
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 
 	exoscale "github.com/exoscale/egoscale/v3"
@@ -120,13 +121,13 @@ func stringSetValues(ctx context.Context, set types.Set) ([]string, diag.Diagnos
 // stringSetDiff returns the values to add to and to remove from old to get cur.
 func stringSetDiff(old, cur []string) (added, removed []string) {
 	for _, v := range cur {
-		if !utils.In(old, v) {
+		if !slices.Contains(old, v) {
 			added = append(added, v)
 		}
 	}
 
 	for _, v := range old {
-		if !utils.In(cur, v) {
+		if !slices.Contains(cur, v) {
 			removed = append(removed, v)
 		}
 	}

@@ -2,6 +2,7 @@ package sks
 
 import (
 	"context"
+	"slices"
 
 	exoscale "github.com/exoscale/egoscale/v3"
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
@@ -292,10 +293,10 @@ func (d *DataSourceCluster) Read(ctx context.Context, req datasource.ReadRequest
 		state.DefaultSecurityGroupID = types.StringValue(cluster.DefaultSecurityGroupID.String())
 	}
 
-	state.ExoscaleCCM = types.BoolValue(in(cluster.Addons, sksClusterAddonExoscaleCCM))
-	state.ExoscaleCSI = types.BoolValue(in(cluster.Addons, sksClusterAddonExoscaleCSI))
-	state.MetricsServer = types.BoolValue(in(cluster.Addons, sksClusterAddonMS))
-	state.EnableKarpenter = types.BoolValue(in(cluster.Addons, sksClusterAddonKarpenter))
+	state.ExoscaleCCM = types.BoolValue(slices.Contains(cluster.Addons, sksClusterAddonExoscaleCCM))
+	state.ExoscaleCSI = types.BoolValue(slices.Contains(cluster.Addons, sksClusterAddonExoscaleCSI))
+	state.MetricsServer = types.BoolValue(slices.Contains(cluster.Addons, sksClusterAddonMS))
+	state.EnableKarpenter = types.BoolValue(slices.Contains(cluster.Addons, sksClusterAddonKarpenter))
 
 	state.AllowedNetworks = types.SetNull(types.StringType)
 	if cluster.AllowedNetworks != nil {
