@@ -8,6 +8,25 @@ resource "exoscale_private_network" "test" {
   name = "terraform-provider-test-{{ .ID }}"
 }
 
+resource "exoscale_vpc" "test" {
+  zone = "{{ .Zone }}"
+  name = "terraform-provider-test-{{ .ID }}"
+}
+
+resource "exoscale_vpc_subnet" "test_a" {
+  zone       = "{{ .Zone }}"
+  vpc_id     = exoscale_vpc.test.id
+  name       = "terraform-provider-test-a-{{ .ID }}"
+  ipv4_block = "10.0.0.0/24"
+}
+
+resource "exoscale_vpc_subnet" "test_b" {
+  zone       = "{{ .Zone }}"
+  vpc_id     = exoscale_vpc.test.id
+  name       = "terraform-provider-test-b-{{ .ID }}"
+  ipv4_block = "10.0.2.0/24"
+}
+
 resource "exoscale_ssh_key" "test" {
   name       = "terraform-provider-test-{{ .ID }}"
   public_key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIB8bfA67mQWv4eGND/XVtPx1JW6RAqafub1lV1EcpB+b test"
@@ -17,8 +36,8 @@ resource "exoscale_anti_affinity_group" "test" {
   name = "terraform-provider-test-{{ .ID }}"
 }
 
-# Clear the optional attributes: description, labels, user data, SSH key and
-# Private Networks.
+# Clear the optional attributes: description, labels, user data, SSH key,
+# Private Networks and VPC.
 resource "exoscale_instance_pool" "test" {
   zone                    = "{{ .Zone }}"
   name                    = "terraform-provider-test-{{ .ID }}-updated"

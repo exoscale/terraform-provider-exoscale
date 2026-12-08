@@ -12,6 +12,18 @@ resource "exoscale_private_network" "test" {
   name = "terraform-provider-test-{{ .ID }}"
 }
 
+resource "exoscale_vpc" "test" {
+  zone = "{{ .Zone }}"
+  name = "terraform-provider-test-{{ .ID }}"
+}
+
+resource "exoscale_vpc_subnet" "test" {
+  zone       = "{{ .Zone }}"
+  vpc_id     = exoscale_vpc.test.id
+  name       = "terraform-provider-test-{{ .ID }}"
+  ipv4_block = "10.0.0.0/24"
+}
+
 resource "exoscale_ssh_key" "test" {
   name       = "terraform-provider-test-{{ .ID }}"
   public_key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMFR4GXmZJ6vf9+ou0OS0kpiu8hMl/0F1meNk6G9+mkZ test"
@@ -34,6 +46,11 @@ resource "exoscale_instance_pool" "test" {
 
   labels = {
     test = "label-{{ .ID }}"
+  }
+
+  vpc {
+    id         = exoscale_vpc.test.id
+    subnet_ids = [exoscale_vpc_subnet.test.id]
   }
 
   timeouts {

@@ -191,14 +191,12 @@ func TestSplitVisibleAndHiddenSubnets(t *testing.T) {
 		pub:  &exoscale.Subnet{Ipv4Block: "185.19.28.0/24"},
 	}
 
-	visible, hidden, err := splitVisibleAndHiddenSubnets(vpc, containsAny(nil), subnets)
-	require.NoError(t, err)
+	visible, hidden := splitVisibleAndHiddenSubnets(vpc, containsAny(nil), subnets)
 	require.Equal(t, []string{priv, gone}, visible)
 	require.Equal(t, []string{pub}, hidden)
 
 	// Listed (managed) public subnets are kept, with no lookup.
-	visible, hidden, err = splitVisibleAndHiddenSubnets(vpc, containsAny([]string{pub, priv, gone}), subnets)
-	require.NoError(t, err)
+	visible, hidden = splitVisibleAndHiddenSubnets(vpc, containsAny([]string{pub, priv, gone}), subnets)
 	require.Equal(t, []string{priv, pub, gone}, visible)
 	require.Empty(t, hidden)
 

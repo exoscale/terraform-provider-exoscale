@@ -117,9 +117,9 @@ func splitVisibleAndHiddenSubnets(
 	vpc *exoscale.InstancePoolVpc,
 	isManaged func(id string) bool,
 	subnets map[string]*exoscale.Subnet,
-) (visible, hidden []string, err error) {
+) (visible, hidden []string) {
 	if vpc == nil {
-		return nil, nil, nil
+		return nil, nil
 	}
 
 	for _, subnet := range vpc.Subnets {
@@ -137,10 +137,14 @@ func splitVisibleAndHiddenSubnets(
 		}
 	}
 
-	return visible, hidden, nil
+	return visible, hidden
 }
 
 func getSubnets(ctx context.Context, client *exoscale.Client, vpc *exoscale.InstancePoolVpc) (map[string]*exoscale.Subnet, error) {
+	if vpc == nil {
+		return nil, nil
+	}
+
 	list, err := client.ListSubnets(ctx, vpc.ID)
 	if err != nil {
 		return nil, err
@@ -288,7 +292,7 @@ func poolSubnetIDs(vpc *exoscale.InstancePoolVpc) []string {
 }
 
 // pinHidden returns the subnets to request for the planned ones: the hidden
-// subnets of 'current' (see splitVPCSubnets) keep their position, so that they
+// subnets of 'current' (see splitVisibleAndHiddenSubnets) keep their position, so that they
 // will not be detached or reattached by the API. The 'planned' ones fill
 // the other positions in order.
 func pinHidden(current []string, isHidden func(string) bool, planned []string) []string {
@@ -408,7 +412,7 @@ type apiVPC struct {
 	ID string
 	// All the subnets, in the API order.
 	All []string
-	// The subnets left alone by Terraform (see splitVPCSubnets).
+	// The subnets left alone by Terraform (see splitVisibleAndHiddenSubnets).
 	Hidden []string
 }
 

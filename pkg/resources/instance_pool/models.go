@@ -258,12 +258,7 @@ func applyPool( //nolint:gocyclo
 		return diags
 	}
 
-	visible, _, err := splitVisibleAndHiddenSubnets(pool.Vpc, containsAny(current), subnets)
-	if err != nil {
-		diags.AddError("unable to retrieve the VPC subnets of the instance pool", err.Error())
-		return diags
-	}
-
+	visible, _ := splitVisibleAndHiddenSubnets(pool.Vpc, containsAny(current), subnets)
 	vpc, dg := vpcFromAPI(ctx, pool.Vpc, visible)
 	diags.Append(dg...)
 	if diags.HasError() {

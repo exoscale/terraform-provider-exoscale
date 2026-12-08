@@ -8,6 +8,25 @@ resource "exoscale_private_network" "test" {
   name = "terraform-provider-test-{{ .ID }}"
 }
 
+resource "exoscale_vpc" "test" {
+  zone = "{{ .Zone }}"
+  name = "terraform-provider-test-{{ .ID }}"
+}
+
+resource "exoscale_vpc_subnet" "test_a" {
+  zone       = "{{ .Zone }}"
+  vpc_id     = exoscale_vpc.test.id
+  name       = "terraform-provider-test-a-{{ .ID }}"
+  ipv4_block = "10.0.0.0/24"
+}
+
+resource "exoscale_vpc_subnet" "test_b" {
+  zone       = "{{ .Zone }}"
+  vpc_id     = exoscale_vpc.test.id
+  name       = "terraform-provider-test-b-{{ .ID }}"
+  ipv4_block = "10.0.2.0/24"
+}
+
 resource "exoscale_ssh_key" "test" {
   name       = "terraform-provider-test-{{ .ID }}"
   public_key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIB8bfA67mQWv4eGND/XVtPx1JW6RAqafub1lV1EcpB+b test"
@@ -19,7 +38,7 @@ resource "exoscale_anti_affinity_group" "test" {
 
 # Rename, scale up, change the type, template, disk size and minimum
 # available instances, replace the Security Group with a Private Network, add
-# an SSH key, reset the instance prefix to its default.
+# an SSH key and a VPC, reset the instance prefix to its default.
 resource "exoscale_instance_pool" "test" {
   zone                    = "{{ .Zone }}"
   name                    = "terraform-provider-test-{{ .ID }}-updated"
@@ -37,6 +56,11 @@ resource "exoscale_instance_pool" "test" {
 
   labels = {
     test = "label-{{ .ID }}-updated"
+  }
+
+  vpc {
+    id         = exoscale_vpc.test.id
+    subnet_ids = [exoscale_vpc_subnet.test_a.id, exoscale_vpc_subnet.test_b.id]
   }
 
   timeouts {

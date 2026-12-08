@@ -44,7 +44,9 @@ func testDataSource(t *testing.T) {
 			resource.TestCheckResourceAttr(ds, "instances.#", "1"),
 			resource.TestCheckResourceAttrPair(ds, "instances.0.id", poolResource, "instances.0.id"),
 			resource.TestCheckResourceAttrPair(ds, "instances.0.name", poolResource, "instances.0.name"),
-			resource.TestCheckNoResourceAttr(ds, "vpc.id"),
+			resource.TestCheckResourceAttrPair(ds, "vpc.id", "exoscale_vpc.test", "id"),
+			resource.TestCheckResourceAttr(ds, "vpc.subnet_ids.#", "1"),
+			resource.TestCheckResourceAttrPair(ds, "vpc.subnet_ids.0", "exoscale_vpc_subnet.test", "id"),
 		)
 	}
 

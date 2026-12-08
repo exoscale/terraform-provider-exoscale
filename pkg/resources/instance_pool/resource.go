@@ -888,11 +888,7 @@ func (r *Resource) Update(ctx context.Context, req resource.UpdateRequest, resp 
 			return
 		}
 
-		_, hidden, err := splitVisibleAndHiddenSubnets(current.Vpc, containsAny(managed, planned), subnets)
-		if err != nil {
-			resp.Diagnostics.AddError("unable to retrieve the VPC subnets of the instance pool", err.Error())
-			return
-		}
+		_, hidden := splitVisibleAndHiddenSubnets(current.Vpc, containsAny(managed, planned), subnets)
 		request.Vpc, diags = updateRequestVPC(ctx, &plan, current.Vpc, hidden)
 		resp.Diagnostics.Append(diags...)
 		if resp.Diagnostics.HasError() {
@@ -1011,7 +1007,7 @@ func nullUnknown(model ResourceModel) *ResourceModel {
 
 // poolVPCForPlan fetches the VPC of the pool when the plan changes the
 // subnets of the VPC in the state, which may have hidden subnets (see
-// splitVPCSubnets) the changes are to be described with, or lists subnets
+// splitVisibleAndHiddenSubnets) the changes are to be described with, or lists subnets
 // missing from the state, which may be attachments to adopt; it returns nil
 // otherwise, sparing API calls.
 func (r *Resource) poolVPCForPlan(ctx context.Context, plan, state *ResourceModel) (*apiVPC, diag.Diagnostics) {
@@ -1061,11 +1057,7 @@ func (r *Resource) poolVPCForPlan(ctx context.Context, plan, state *ResourceMode
 		return nil, diags
 	}
 
-	_, hidden, err := splitVisibleAndHiddenSubnets(ipool.Vpc, containsAny(currentSubnets, plannedSubnets), subnets)
-	if err != nil {
-		diags.AddError("unable to retrieve the VPC subnets of the instance pool", err.Error())
-		return nil, diags
-	}
+	_, hidden := splitVisibleAndHiddenSubnets(ipool.Vpc, containsAny(currentSubnets, plannedSubnets), subnets)
 
 	return &apiVPC{ID: ipool.Vpc.ID.String(), All: poolSubnetIDs(ipool.Vpc), Hidden: hidden}, diags
 }
