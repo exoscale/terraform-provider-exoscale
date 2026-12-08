@@ -39,6 +39,7 @@ func TestAccDataSourceSKSClusterList(t *testing.T) {
 					tftest.TestCheckResourceAttr(r, "name", name),
 					testAccCheckSKSClusterInList(ds, r),
 					testAccCheckSKSClusterAllowedNetworksInList(ds, r),
+					testAccCheckSKSClusterAddonFlagsInList(ds, r),
 				),
 			},
 		},
@@ -109,6 +110,46 @@ func testAccCheckSKSClusterAllowedNetworksInList(dsAddr, resAddr string) tftest.
 				}
 				return nil
 			}
+		}
+
+		return fmt.Errorf("cluster %q not found in %s.clusters", wantID, dsAddr)
+	}
+}
+
+// testAccCheckSKSClusterAddonFlagsInList asserts that the "clusters" entry of
+// the exoscale_sks_cluster_list data source at dsAddr that matches the
+// exoscale_sks_cluster resource at resAddr exposes the same add-on flags
+// (exoscale_ccm, exoscale_csi, metrics_server, enable_karpenter) as the resource.
+func testAccCheckSKSClusterAddonFlagsInList(dsAddr, resAddr string) tftest.TestCheckFunc {
+	return func(s *terraform.State) error {
+		ds, ok := s.RootModule().Resources[dsAddr]
+		if !ok {
+			return fmt.Errorf("data source not found: %s", dsAddr)
+		}
+
+		res, ok := s.RootModule().Resources[resAddr]
+		if !ok {
+			return fmt.Errorf("resource not found: %s", resAddr)
+		}
+		wantID := res.Primary.ID
+
+		count, err := strconv.Atoi(ds.Primary.Attributes["clusters.#"])
+		if err != nil {
+			return fmt.Errorf("invalid clusters.# attribute: %s", err)
+		}
+
+		for i := 0; i < count; i++ {
+			if ds.Primary.Attributes[fmt.Sprintf("clusters.%d.id", i)] != wantID {
+				continue
+			}
+			for _, attr := range []string{"exoscale_ccm", "exoscale_csi", "metrics_server", "enable_karpenter"} {
+				got := ds.Primary.Attributes[fmt.Sprintf("clusters.%d.%s", i, attr)]
+				want := res.Primary.Attributes[attr]
+				if got != want {
+					return fmt.Errorf("cluster %q in %s.clusters has %s = %q, want %q", wantID, dsAddr, attr, got, want)
+				}
+			}
+			return nil
 		}
 
 		return fmt.Errorf("cluster %q not found in %s.clusters", wantID, dsAddr)
