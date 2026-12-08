@@ -70,11 +70,11 @@ func TestPlanVPC(t *testing.T) {
 
 	var state ResourceModel
 
-	list, dg := vpcList(ctx, "vpc", []string{"a", "b"})
+	list, dg := vpcObject(ctx, "vpc", []string{"a", "b"})
 	require.False(t, dg.HasError())
 	state.VPC = list
 
-	list, dg = vpcList(ctx, "vpc", []string{"b"})
+	list, dg = vpcObject(ctx, "vpc", []string{"b"})
 	require.False(t, dg.HasError())
 	plan := ResourceModel{VPC: list}
 
@@ -88,10 +88,10 @@ func TestPlanVPC(t *testing.T) {
 		types.StringValue("a"), types.StringUnknown(), types.StringValue("b"),
 	})
 	require.False(t, dg.HasError())
-	plan.VPC = types.ListValueMust(vpcType, []attr.Value{types.ObjectValueMust(VPCModel{}.Types(), map[string]attr.Value{
+	plan.VPC = types.ObjectValueMust(VPCModel{}.Types(), map[string]attr.Value{
 		"id":         types.StringValue("vpc"),
 		"subnet_ids": unknownSubnets,
-	})})
+	})
 	got, dg = planVPC(ctx, &plan, &state, nil)
 	require.False(t, dg.HasError())
 	require.Equal(t, "The following VPC subnet attachments of the managed instances will be changed:\n"+
@@ -99,17 +99,17 @@ func TestPlanVPC(t *testing.T) {
 		"  - reattach subnet b", got)
 
 	// An unknown VPC ID detaches everything.
-	plan.VPC = types.ListValueMust(vpcType, []attr.Value{types.ObjectValueMust(VPCModel{}.Types(), map[string]attr.Value{
+	plan.VPC = types.ObjectValueMust(VPCModel{}.Types(), map[string]attr.Value{
 		"id":         types.StringUnknown(),
 		"subnet_ids": unknownSubnets,
-	})})
+	})
 	got, dg = planVPC(ctx, &plan, &state, nil)
 	require.False(t, dg.HasError())
 	require.Contains(t, got, "reattach subnet a")
 	require.Contains(t, got, "reattach subnet b")
 
 	// Unknown plans produce no description.
-	plan.VPC = types.ListUnknown(vpcType)
+	plan.VPC = types.ObjectUnknown(vpcType.AttrTypes)
 	got, dg = planVPC(ctx, &plan, &state, nil)
 	require.False(t, dg.HasError())
 	require.Empty(t, got)
@@ -118,7 +118,7 @@ func TestPlanVPC(t *testing.T) {
 func TestRequestsAndAPIRoundTrip(t *testing.T) {
 	ctx := context.Background()
 
-	list, dg := vpcList(ctx, "11111111-1111-1111-1111-111111111111", []string{
+	list, dg := vpcObject(ctx, "11111111-1111-1111-1111-111111111111", []string{
 		"22222222-2222-2222-2222-222222222222",
 		"33333333-3333-3333-3333-333333333333",
 	})
@@ -202,20 +202,20 @@ func TestSplitVisibleAndHiddenSubnets(t *testing.T) {
 
 	// Hidden subnets are sent along with the update, at their position.
 	ctx := context.Background()
-	list, _ := vpcList(ctx, string(vpc.ID), []string{priv})
+	list, _ := vpcObject(ctx, string(vpc.ID), []string{priv})
 	req, dg := updateRequestVPC(ctx, &ResourceModel{VPC: list}, vpc, []string{pub})
 	require.False(t, dg.HasError())
 	require.Len(t, req.Subnets, 2)
 	require.Equal(t, exoscale.UUID(pub), req.Subnets[1].ID)
 
-	// Without block, only the hidden ones remain; none means no VPC.
+	// Without a VPC, only the hidden ones remain; none means no VPC.
 	req, _ = updateRequestVPC(ctx, &ResourceModel{VPC: noVPC()}, vpc, []string{pub})
 	require.Len(t, req.Subnets, 1)
 	req, _ = updateRequestVPC(ctx, &ResourceModel{VPC: noVPC()}, vpc, nil)
 	require.Nil(t, req)
 
 	// Moving to another VPC drops them.
-	other, _ := vpcList(ctx, "00000000-0000-0000-0000-000000000002", []string{priv})
+	other, _ := vpcObject(ctx, "00000000-0000-0000-0000-000000000002", []string{priv})
 	req, _ = updateRequestVPC(ctx, &ResourceModel{VPC: other}, vpc, []string{pub})
 	require.Len(t, req.Subnets, 1)
 }
@@ -254,7 +254,7 @@ func TestUpdateRequestVPCPinsHidden(t *testing.T) {
 	)
 	current := &exoscale.InstancePoolVpc{ID: vpcID, Subnets: []exoscale.InstancePoolVpcSubnets{{ID: pub}, {ID: a}, {ID: b}}}
 
-	list, _ := vpcList(ctx, vpcID, []string{b, a})
+	list, _ := vpcObject(ctx, vpcID, []string{b, a})
 	req, dg := updateRequestVPC(ctx, &ResourceModel{VPC: list}, current, []string{pub})
 	require.False(t, dg.HasError())
 	require.Equal(t, []string{pub, b, a}, poolSubnetIDs(requestSubnets(req)))
@@ -272,7 +272,7 @@ func TestPlanVPCHidden(t *testing.T) {
 	ctx := context.Background()
 
 	plan := func(subnets ...string) *ResourceModel {
-		list, dg := vpcList(ctx, "vpc", subnets)
+		list, dg := vpcObject(ctx, "vpc", subnets)
 		require.False(t, dg.HasError())
 		return &ResourceModel{VPC: list}
 	}
@@ -290,7 +290,7 @@ func TestPlanVPCHidden(t *testing.T) {
 	require.Contains(t, got, "reattach subnet A")
 	require.NotContains(t, got, "subnet P")
 
-	// Removing the block leaves the hidden subnet alone.
+	// Removing the VPC leaves the hidden subnet alone.
 	got = describe(&ResourceModel{VPC: noVPC()}, plan("A", "B"), frontP)
 	require.Contains(t, got, "detach subnet A")
 	require.NotContains(t, got, "subnet P")

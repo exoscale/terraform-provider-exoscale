@@ -14,7 +14,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 )
 
-// VPCModel maps the `vpc` block of exoscale_instance_pool.
+// VPCModel maps the `vpc` attribute of exoscale_instance_pool.
 type VPCModel struct {
 	ID        types.String `tfsdk:"id"`
 	SubnetIDs types.List   `tfsdk:"subnet_ids"`
@@ -30,30 +30,26 @@ func (m VPCModel) Types() map[string]attr.Type {
 
 var vpcType = types.ObjectType{AttrTypes: VPCModel{}.Types()}
 
-// noVPC is the value of the `vpc` block when there is none.
-func noVPC() types.List {
-	return types.ListValueMust(vpcType, []attr.Value{})
+// noVPC is the value of the `vpc` attribute when there is none.
+func noVPC() types.Object {
+	return types.ObjectNull(vpcType.AttrTypes)
 }
 
-// vpcSubnets decodes the `vpc` block: nil when there is none (or it is not
-// known yet). The subnet IDs are in the configured order, unknown ones being
-// left out.
-func vpcSubnets(ctx context.Context, list types.List) (*VPCModel, []string, diag.Diagnostics) {
+// vpcSubnets decodes the `vpc` attribute: nil when there is none (or it is
+// not known yet). The subnet IDs are in the configured order, unknown ones
+// being left out.
+func vpcSubnets(ctx context.Context, obj types.Object) (*VPCModel, []string, diag.Diagnostics) {
 	var diags diag.Diagnostics
 
-	if list.Length(basetypes.CollectionLengthOptions{
-		UnhandledNullAsZero:    true,
-		UnhandledUnknownAsZero: true,
-	}) == 0 {
+	if obj.IsNull() || obj.IsUnknown() {
 		return nil, nil, diags
 	}
 
-	var vpcs []VPCModel
-	diags.Append(list.ElementsAs(ctx, &vpcs, false)...)
+	var vpc VPCModel
+	diags.Append(obj.As(ctx, &vpc, basetypes.ObjectAsOptions{})...)
 	if diags.HasError() {
 		return nil, nil, diags
 	}
-	vpc := vpcs[0]
 
 	var ids []string
 	if !vpc.SubnetIDs.IsNull() && !vpc.SubnetIDs.IsUnknown() {
@@ -69,9 +65,8 @@ func vpcSubnets(ctx context.Context, list types.List) (*VPCModel, []string, diag
 	return &vpc, ids, diags
 }
 
-// vpcList encodes the `vpc` block, an empty list (no block) when vpcID is
-// empty.
-func vpcList(ctx context.Context, vpcID string, subnetIDs []string) (types.List, diag.Diagnostics) {
+// vpcObject encodes the `vpc` attribute, null when vpcID is empty.
+func vpcObject(ctx context.Context, vpcID string, subnetIDs []string) (types.Object, diag.Diagnostics) {
 	var diags diag.Diagnostics
 
 	if vpcID == "" {
@@ -88,10 +83,10 @@ func vpcList(ctx context.Context, vpcID string, subnetIDs []string) (types.List,
 		return noVPC(), diags
 	}
 
-	list, dg := types.ListValueFrom(ctx, vpcType, []VPCModel{{ID: types.StringValue(vpcID), SubnetIDs: subnets}})
+	obj, dg := types.ObjectValueFrom(ctx, vpcType.AttrTypes, VPCModel{ID: types.StringValue(vpcID), SubnetIDs: subnets})
 	diags.Append(dg...)
 
-	return list, diags
+	return obj, diags
 }
 
 // isPublicSubnet tells whether a subnet has public IPv4 addresses. The
@@ -174,14 +169,14 @@ func containsAny(lists ...[]string) func(string) bool {
 	}
 }
 
-// vpcFromAPI returns the `vpc` block value for the VPC of the pool and the
-// managed subnets, no block if there are none.
-func vpcFromAPI(ctx context.Context, vpc *exoscale.InstancePoolVpc, visible []string) (types.List, diag.Diagnostics) {
+// vpcFromAPI returns the `vpc` attribute value for the VPC of the pool and
+// the managed subnets, null if there are none.
+func vpcFromAPI(ctx context.Context, vpc *exoscale.InstancePoolVpc, visible []string) (types.Object, diag.Diagnostics) {
 	if vpc == nil || len(visible) == 0 {
 		return noVPC(), nil
 	}
 
-	return vpcList(ctx, vpc.ID.String(), visible)
+	return vpcObject(ctx, vpc.ID.String(), visible)
 }
 
 // poolVPCObject returns the `vpc` attribute of the data sources for the VPC
@@ -189,34 +184,10 @@ func vpcFromAPI(ctx context.Context, vpc *exoscale.InstancePoolVpc, visible []st
 // included: no state decides which are managed.
 func poolVPCObject(ctx context.Context, vpc *exoscale.InstancePoolVpc) (types.Object, diag.Diagnostics) {
 	if vpc == nil {
-		return types.ObjectNull(vpcType.AttrTypes), nil
+		return noVPC(), nil
 	}
 
-	subnets, diags := types.ListValueFrom(ctx, types.StringType, poolSubnetIDs(vpc))
-	if diags.HasError() {
-		return types.ObjectNull(vpcType.AttrTypes), diags
-	}
-
-	obj, dg := types.ObjectValueFrom(ctx, vpcType.AttrTypes, VPCModel{
-		ID:        types.StringValue(vpc.ID.String()),
-		SubnetIDs: subnets,
-	})
-	diags.Append(dg...)
-
-	return obj, diags
-}
-
-// subnetRefs converts subnet IDs to the subnet references of an API request,
-// all of which are a struct holding only the subnet ID.
-func subnetRefs[T ~struct {
-	ID exoscale.UUID `json:"id" validate:"required"`
-}](ids []string) []T {
-	refs := make([]T, len(ids))
-	for i, id := range ids {
-		refs[i] = T{ID: exoscale.UUID(id)}
-	}
-
-	return refs
+	return vpcObject(ctx, vpc.ID.String(), poolSubnetIDs(vpc))
 }
 
 // createRequestVPC returns the VPC to request at the pool creation, nil if
@@ -227,9 +198,14 @@ func createRequestVPC(ctx context.Context, model *ResourceModel) (*exoscale.Crea
 		return nil, diags
 	}
 
+	subnets := make([]exoscale.CreateInstancePoolRequestVpcSubnets, len(ids))
+	for i, id := range ids {
+		subnets[i] = exoscale.CreateInstancePoolRequestVpcSubnets{ID: exoscale.UUID(id)}
+	}
+
 	return &exoscale.CreateInstancePoolRequestVpc{
 		ID:      exoscale.UUID(vpc.ID.ValueString()),
-		Subnets: subnetRefs[exoscale.CreateInstancePoolRequestVpcSubnets](ids),
+		Subnets: subnets,
 	}, diags
 }
 
@@ -254,11 +230,11 @@ func updateRequestVPC(
 	case vpc != nil:
 		vpcID = exoscale.UUID(vpc.ID.ValueString())
 	case len(hidden) > 0 && currentVPC != nil:
-		// If there is no VPC block, there can still be an unmanaged public subnet attachment
+		// If there is no VPC attribute, there can still be an unmanaged public subnet attachment
 		// and so we simply return to the API what we received.
 		vpcID = currentVPC.ID
 	default:
-		// There is no VPC block (anymore) and there are no unmanaged/hidden attachments.
+		// There is no VPC attribute (anymore) and there are no unmanaged/hidden attachments.
 		// Therefore we can return nil, which will detach everything.
 		return nil, diags
 	}
@@ -270,9 +246,14 @@ func updateRequestVPC(
 		return nil, diags
 	}
 
+	subnets := make([]exoscale.UpdateInstancePoolRequestVpcSubnets, len(ids))
+	for i, id := range ids {
+		subnets[i] = exoscale.UpdateInstancePoolRequestVpcSubnets{ID: exoscale.UUID(id)}
+	}
+
 	return &exoscale.UpdateInstancePoolRequestVpc{
 		ID:      vpcID,
-		Subnets: subnetRefs[exoscale.UpdateInstancePoolRequestVpcSubnets](ids),
+		Subnets: subnets,
 	}, diags
 }
 
@@ -341,7 +322,7 @@ func keptSubnets(current, planned []string) int {
 
 // vpcChanges returns the subnets to detach (from the current VPC) and to
 // attach (to the planned one), in that order, and the position of the first
-// attached one. A nil VPC is no VPC block.
+// attached one. A nil VPC is no VPC.
 func vpcChanges(
 	currentVPC *VPCModel, current []string,
 	plannedVPC *VPCModel, planned []string,
@@ -463,7 +444,7 @@ func planVPC(ctx context.Context, plan, state *ResourceModel, current *apiVPC) (
 	}
 
 	// The hidden subnets are requested at their position in the same VPC,
-	// even without a block.
+	// even without a `vpc` attribute.
 	if current != nil && len(current.Hidden) > 0 {
 		switch {
 		case plannedVPC == nil:

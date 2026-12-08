@@ -48,7 +48,7 @@ resource "exoscale_instance_pool" "test" {
     test = "label-{{ .ID }}"
   }
 
-  vpc {
+  vpc = {
     id         = exoscale_vpc.test.id
     subnet_ids = [exoscale_vpc_subnet.test.id]
   }

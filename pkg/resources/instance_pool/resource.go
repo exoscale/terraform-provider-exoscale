@@ -83,7 +83,7 @@ type ResourceModel struct {
 	TemplateID           types.String `tfsdk:"template_id"`
 	UserData             types.String `tfsdk:"user_data"`
 	VirtualMachines      types.Set    `tfsdk:"virtual_machines"`
-	VPC                  types.List   `tfsdk:"vpc"`
+	VPC                  types.Object `tfsdk:"vpc"`
 	Zone                 types.String `tfsdk:"zone"`
 
 	Timeouts timeouts.Value `tfsdk:"timeouts"`
@@ -295,6 +295,28 @@ func (r *Resource) Schema(ctx context.Context, req resource.SchemaRequest, resp 
 				ElementType:         types.StringType,
 				Computed:            true,
 			},
+			"vpc": schema.SingleNestedAttribute{
+				Description:         "The VPC to attach the managed instances to. Removing it detaches the instances from every subnet.",
+				MarkdownDescription: "The [exoscale_vpc](./vpc.md) to attach the managed instances to. Removing it detaches the instances from every subnet.",
+				Optional:            true,
+				Attributes: map[string]schema.Attribute{
+					"id": schema.StringAttribute{
+						Description:         "The exoscale_vpc (ID) the subnets belong to. Changing it detaches the managed instances from every subnet of the previous VPC.",
+						MarkdownDescription: "The [exoscale_vpc](./vpc.md) (ID) the subnets belong to. Changing it detaches the managed instances from every subnet of the previous VPC.",
+						Required:            true,
+					},
+					"subnet_ids": schema.ListAttribute{
+						Description:         "The exoscale_vpc_subnet (IDs) to attach the managed instances to, in order. Changing an element detaches and reattaches the instances from that position on. Subnets with public IPv4 addresses attached outside of Terraform are left alone unless listed.",
+						MarkdownDescription: "The [exoscale_vpc_subnet](./vpc_subnet.md) (IDs) to attach the managed instances to, in order. Changing an element detaches and reattaches the instances from that position on. Subnets with public IPv4 addresses attached outside of Terraform are left alone unless listed.",
+						ElementType:         types.StringType,
+						Required:            true,
+						Validators: []validator.List{
+							listvalidator.SizeAtLeast(1),
+							listvalidator.UniqueValues(),
+						},
+					},
+				},
+			},
 			"zone": schema.StringAttribute{
 				Description:         "❗ The Exoscale Zone name.",
 				MarkdownDescription: "❗ The Exoscale [Zone](https://www.exoscale.com/datacenters/) name.",
@@ -308,32 +330,6 @@ func (r *Resource) Schema(ctx context.Context, req resource.SchemaRequest, resp 
 			},
 		},
 		Blocks: map[string]schema.Block{
-			"vpc": schema.ListNestedBlock{
-				Description:         "The VPC to attach the managed instances to (at most one block). Removing the block detaches the instances from every subnet. Structure is documented below.",
-				MarkdownDescription: "The [exoscale_vpc](./vpc.md) to attach the managed instances to (at most one block). Removing the block detaches the instances from every subnet. Structure is documented below.",
-				Validators: []validator.List{
-					listvalidator.SizeAtMost(1),
-				},
-				NestedObject: schema.NestedBlockObject{
-					Attributes: map[string]schema.Attribute{
-						"id": schema.StringAttribute{
-							Description:         "The exoscale_vpc (ID) the subnets belong to. Changing it detaches the managed instances from every subnet of the previous VPC.",
-							MarkdownDescription: "The [exoscale_vpc](./vpc.md) (ID) the subnets belong to. Changing it detaches the managed instances from every subnet of the previous VPC.",
-							Required:            true,
-						},
-						"subnet_ids": schema.ListAttribute{
-							Description:         "The exoscale_vpc_subnet (IDs) to attach the managed instances to, in order. Changing an element detaches and reattaches the instances from that position on. Subnets with public IPv4 addresses attached outside of Terraform are left alone unless listed.",
-							MarkdownDescription: "The [exoscale_vpc_subnet](./vpc_subnet.md) (IDs) to attach the managed instances to, in order. Changing an element detaches and reattaches the instances from that position on. Subnets with public IPv4 addresses attached outside of Terraform are left alone unless listed.",
-							ElementType:         types.StringType,
-							Required:            true,
-							Validators: []validator.List{
-								listvalidator.SizeAtLeast(1),
-								listvalidator.UniqueValues(),
-							},
-						},
-					},
-				},
-			},
 			"timeouts": timeouts.BlockAll(ctx),
 		},
 	}
@@ -384,7 +380,15 @@ func (r *Resource) UpgradeState(ctx context.Context) map[int64]resource.StateUpg
 					"template_id":             schema.StringAttribute{Required: true},
 					"user_data":               schema.StringAttribute{Optional: true},
 					"virtual_machines":        schema.SetAttribute{ElementType: types.StringType, Optional: true, Computed: true},
-					"zone":                    schema.StringAttribute{Required: true},
+					// Not in the SDKv2 state, declared for the embedded ResourceModel.
+					"vpc": schema.SingleNestedAttribute{
+						Optional: true,
+						Attributes: map[string]schema.Attribute{
+							"id":         schema.StringAttribute{Optional: true},
+							"subnet_ids": schema.ListAttribute{ElementType: types.StringType, Optional: true},
+						},
+					},
+					"zone": schema.StringAttribute{Required: true},
 				},
 				Blocks: map[string]schema.Block{
 					"instances": schema.SetNestedBlock{
@@ -398,14 +402,6 @@ func (r *Resource) UpgradeState(ctx context.Context) map[int64]resource.StateUpg
 						},
 					},
 					"timeouts": timeouts.BlockAll(ctx),
-					"vpc": schema.ListNestedBlock{
-						NestedObject: schema.NestedBlockObject{
-							Attributes: map[string]schema.Attribute{
-								"id":         schema.StringAttribute{Optional: true},
-								"subnet_ids": schema.ListAttribute{ElementType: types.StringType, Optional: true},
-							},
-						},
-					},
 				},
 			},
 			StateUpgrader: func(ctx context.Context, req resource.UpgradeStateRequest, resp *resource.UpgradeStateResponse) {
@@ -426,10 +422,6 @@ func (r *Resource) UpgradeState(ctx context.Context) map[int64]resource.StateUpg
 				}
 				// Pools managed by the SDKv2 implementation could only be public.
 				state.Private = types.BoolValue(false)
-
-				if state.VPC.IsNull() {
-					state.VPC = noVPC()
-				}
 
 				resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 			},
@@ -1023,7 +1015,7 @@ func (r *Resource) poolVPCForPlan(ctx context.Context, plan, state *ResourceMode
 	for _, id := range plannedSubnets {
 		adoptingNewSubnets = adoptingNewSubnets || !inState(id)
 	}
-	// Adding a block whose subnet IDs are not known yet adopts nothing, but
+	// Adding a VPC whose subnet IDs are not known yet adopts nothing, but
 	// the pool may still have hidden subnets for the changes to describe.
 	changing := !plan.VPC.Equal(state.VPC)
 	if !adoptingNewSubnets && !changing {

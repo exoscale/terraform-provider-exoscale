@@ -64,7 +64,7 @@ directory for complete configuration examples.
 - `security_group_ids` (Set of String) A list of [exoscale_security_group](./security_group.md) (IDs).
 - `timeouts` (Block, Optional) (see [below for nested schema](#nestedblock--timeouts))
 - `user_data` (String) [cloud-init](http://cloudinit.readthedocs.io/) configuration to apply to the managed instances.
-- `vpc` (Block List) The [exoscale_vpc](./vpc.md) to attach the managed instances to (at most one block). Removing the block detaches the instances from every subnet. Structure is documented below. (see [below for nested schema](#nestedblock--vpc))
+- `vpc` (Attributes) The [exoscale_vpc](./vpc.md) to attach the managed instances to. Removing it detaches the instances from every subnet. (see [below for nested schema](#nestedatt--vpc))
 
 ### Read-Only
 
@@ -84,7 +84,7 @@ Optional:
 - `update` (String) A string that can be [parsed as a duration](https://pkg.go.dev/time#ParseDuration) consisting of numbers and unit suffixes, such as "30s" or "2h45m". Valid time units are "s" (seconds), "m" (minutes), "h" (hours).
 
 
-<a id="nestedblock--vpc"></a>
+<a id="nestedatt--vpc"></a>
 ### Nested Schema for `vpc`
 
 Required:

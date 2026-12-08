@@ -26,7 +26,7 @@ type vpcTestdataSpec struct {
 func checkVPC(pool *v3.InstancePool, vpc string, subnets ...string) resource.TestCheckFunc {
 	if vpc == "" {
 		return resource.ComposeAggregateTestCheckFunc(
-			resource.TestCheckResourceAttr(poolResource, "vpc.#", "0"),
+			resource.TestCheckNoResourceAttr(poolResource, "vpc.id"),
 			func(s *terraform.State) error {
 				if pool.Vpc != nil {
 					return fmt.Errorf("instance pool is attached to VPC %s, expected none", pool.Vpc.ID)
@@ -37,9 +37,8 @@ func checkVPC(pool *v3.InstancePool, vpc string, subnets ...string) resource.Tes
 	}
 
 	checks := []resource.TestCheckFunc{
-		resource.TestCheckResourceAttr(poolResource, "vpc.#", "1"),
-		resource.TestCheckResourceAttrPair(poolResource, "vpc.0.id", vpc, "id"),
-		resource.TestCheckResourceAttr(poolResource, "vpc.0.subnet_ids.#", fmt.Sprint(len(subnets))),
+		resource.TestCheckResourceAttrPair(poolResource, "vpc.id", vpc, "id"),
+		resource.TestCheckResourceAttr(poolResource, "vpc.subnet_ids.#", fmt.Sprint(len(subnets))),
 		func(s *terraform.State) error {
 			if pool.Vpc == nil {
 				return fmt.Errorf("instance pool is not attached to any VPC")
@@ -70,7 +69,7 @@ func checkVPC(pool *v3.InstancePool, vpc string, subnets ...string) resource.Tes
 		},
 	}
 	for i, subnet := range subnets {
-		checks = append(checks, resource.TestCheckResourceAttrPair(poolResource, fmt.Sprintf("vpc.0.subnet_ids.%d", i), subnet, "id"))
+		checks = append(checks, resource.TestCheckResourceAttrPair(poolResource, fmt.Sprintf("vpc.subnet_ids.%d", i), subnet, "id"))
 	}
 
 	return resource.ComposeAggregateTestCheckFunc(checks...)
@@ -167,7 +166,7 @@ func testResourceVPC(t *testing.T) {
 				),
 			},
 
-			// 6 Removing the block detaches everything.
+			// 6 Removing the VPC detaches everything.
 			{
 				Config:           config(""),
 				ConfigPlanChecks: expectUpdate,
