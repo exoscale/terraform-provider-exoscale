@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.79.1
+
+BUG FIXES:
+
+- Bump go-mk-release-action (#679)
+
 ## 0.79.0
 
 FEATURES:
