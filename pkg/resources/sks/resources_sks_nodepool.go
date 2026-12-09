@@ -22,6 +22,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/objectplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/setplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
@@ -201,19 +202,18 @@ func (r *ResourceNodepool) Schema(ctx context.Context, req resource.SchemaReques
 				Computed:            true,
 			},
 			"cpu_manager": schema.SingleNestedAttribute{
-				Description:         "Configuration for this nodepool's CPU manager (kubelet settings).",
-				MarkdownDescription: "Configuration for this nodepool's [CPU manager](https://kubernetes.io/docs/tasks/administer-cluster/cpu-manager-policy/) (kubelet settings).",
+				Description:         "Configuration for this nodepool's CPU manager (kubelet settings). Removing the block clears the CPU manager settings on the nodepool.",
+				MarkdownDescription: "Configuration for this nodepool's [CPU manager](https://kubernetes.io/docs/tasks/administer-cluster/cpu-manager-policy/) (kubelet settings). Removing the block clears the CPU manager settings on the nodepool.",
 				Optional:            true,
-				Computed:            true,
-				PlanModifiers: []planmodifier.Object{
-					objectplanmodifier.UseStateForUnknown(),
-				},
 				Attributes: map[string]schema.Attribute{
 					"policy": schema.StringAttribute{
 						Description:         "The CPU management policy used by the kubelet ('static' grants exclusive CPUs to Guaranteed pods requesting integer CPU limits; 'none' does not).",
 						MarkdownDescription: "The CPU management policy used by the kubelet (`static` grants exclusive CPUs to [Guaranteed](https://kubernetes.io/docs/concepts/workloads/pods/pod-qos/) pods requesting integer CPU limits; `none` does not).",
 						Optional:            true,
 						Computed:            true,
+						PlanModifiers: []planmodifier.String{
+							stringplanmodifier.UseStateForUnknown(),
+						},
 						Validators: []validator.String{
 							stringvalidator.OneOf("static", "none"),
 						},
@@ -224,12 +224,18 @@ func (r *ResourceNodepool) Schema(ctx context.Context, req resource.SchemaReques
 						ElementType:         types.StringType,
 						Optional:            true,
 						Computed:            true,
+						PlanModifiers: []planmodifier.Set{
+							setplanmodifier.UseStateForUnknown(),
+						},
 					},
 					"reconcile_period": schema.StringAttribute{
 						Description:         "The CPU manager reconcile period used by the kubelet (k8s duration format, e.g. '10s').",
 						MarkdownDescription: "The CPU manager reconcile period used by the kubelet (k8s duration format, e.g. `10s`).",
 						Optional:            true,
 						Computed:            true,
+						PlanModifiers: []planmodifier.String{
+							stringplanmodifier.UseStateForUnknown(),
+						},
 					},
 				},
 			},
@@ -316,31 +322,36 @@ func (r *ResourceNodepool) Schema(ctx context.Context, req resource.SchemaReques
 				},
 			},
 			"kube_reserved": schema.SingleNestedAttribute{
-				Description:         "Resources reserved for kube components.",
-				MarkdownDescription: "Resources reserved for [kube components](https://kubernetes.io/docs/tasks/administer-cluster/reserve-compute-resources/).",
+				Description:         "Resources reserved for kube components. Removing the block clears the reservations on the nodepool.",
+				MarkdownDescription: "Resources reserved for [kube components](https://kubernetes.io/docs/tasks/administer-cluster/reserve-compute-resources/). Removing the block clears the reservations on the nodepool.",
 				Optional:            true,
-				Computed:            true,
-				PlanModifiers: []planmodifier.Object{
-					objectplanmodifier.UseStateForUnknown(),
-				},
 				Attributes: map[string]schema.Attribute{
 					"cpu": schema.StringAttribute{
 						Description:         "The CPU reservation, e.g. '200m'.",
 						MarkdownDescription: "The CPU reservation, e.g. `200m`.",
 						Optional:            true,
 						Computed:            true,
+						PlanModifiers: []planmodifier.String{
+							stringplanmodifier.UseStateForUnknown(),
+						},
 					},
 					"ephemeral_storage": schema.StringAttribute{
 						Description:         "The ephemeral storage reservation, e.g. '1Gi'.",
 						MarkdownDescription: "The ephemeral storage reservation, e.g. `1Gi`.",
 						Optional:            true,
 						Computed:            true,
+						PlanModifiers: []planmodifier.String{
+							stringplanmodifier.UseStateForUnknown(),
+						},
 					},
 					"memory": schema.StringAttribute{
 						Description:         "The memory reservation, e.g. '512Mi'.",
 						MarkdownDescription: "The memory reservation, e.g. `512Mi`.",
 						Optional:            true,
 						Computed:            true,
+						PlanModifiers: []planmodifier.String{
+							stringplanmodifier.UseStateForUnknown(),
+						},
 					},
 				},
 			},
@@ -406,31 +417,36 @@ func (r *ResourceNodepool) Schema(ctx context.Context, req resource.SchemaReques
 				Default:             booldefault.StaticBool(false),
 			},
 			"system_reserved": schema.SingleNestedAttribute{
-				Description:         "Resources reserved for system components.",
-				MarkdownDescription: "Resources reserved for [system components](https://kubernetes.io/docs/tasks/administer-cluster/reserve-compute-resources/).",
+				Description:         "Resources reserved for system components. Removing the block clears the reservations on the nodepool.",
+				MarkdownDescription: "Resources reserved for [system components](https://kubernetes.io/docs/tasks/administer-cluster/reserve-compute-resources/). Removing the block clears the reservations on the nodepool.",
 				Optional:            true,
-				Computed:            true,
-				PlanModifiers: []planmodifier.Object{
-					objectplanmodifier.UseStateForUnknown(),
-				},
 				Attributes: map[string]schema.Attribute{
 					"cpu": schema.StringAttribute{
 						Description:         "The CPU reservation, e.g. '200m'.",
 						MarkdownDescription: "The CPU reservation, e.g. `200m`.",
 						Optional:            true,
 						Computed:            true,
+						PlanModifiers: []planmodifier.String{
+							stringplanmodifier.UseStateForUnknown(),
+						},
 					},
 					"ephemeral_storage": schema.StringAttribute{
 						Description:         "The ephemeral storage reservation, e.g. '1Gi'.",
 						MarkdownDescription: "The ephemeral storage reservation, e.g. `1Gi`.",
 						Optional:            true,
 						Computed:            true,
+						PlanModifiers: []planmodifier.String{
+							stringplanmodifier.UseStateForUnknown(),
+						},
 					},
 					"memory": schema.StringAttribute{
 						Description:         "The memory reservation, e.g. '512Mi'.",
 						MarkdownDescription: "The memory reservation, e.g. `512Mi`.",
 						Optional:            true,
 						Computed:            true,
+						PlanModifiers: []planmodifier.String{
+							stringplanmodifier.UseStateForUnknown(),
+						},
 					},
 				},
 			},
@@ -1472,8 +1488,11 @@ func sksNodepoolVPC(ctx context.Context, ref *exoscale.VpcRef) (types.Object, di
 }
 
 // sksNodepoolCPUManager converts the nodepool CPU manager returned by the API
-// to a "cpu_manager" object.
-func sksNodepoolCPUManager(ctx context.Context, cm *exoscale.CPUManager) (types.Object, diag.Diagnostics) {
+// to a "cpu_manager" object. The API omits "policy-options" when the nodepool
+// has no options, so an explicitly configured empty set cannot be read back
+// from it: pass priorPolicyOptions (the previous state value, if any) to keep
+// it.
+func sksNodepoolCPUManager(ctx context.Context, cm *exoscale.CPUManager, priorPolicyOptions *types.Set) (types.Object, diag.Diagnostics) {
 	var diags diag.Diagnostics
 
 	if cm == nil {
@@ -1481,16 +1500,19 @@ func sksNodepoolCPUManager(ctx context.Context, cm *exoscale.CPUManager) (types.
 	}
 
 	policyOptions := types.SetNull(types.StringType)
-	if len(cm.PolicyOptions) > 0 {
+	switch {
+	case len(cm.PolicyOptions) > 0:
 		set, d := types.SetValueFrom(ctx, types.StringType, cm.PolicyOptions)
 		diags.Append(d...)
 		policyOptions = set
+	case priorPolicyOptions != nil:
+		policyOptions = *priorPolicyOptions
 	}
 
 	obj, d := types.ObjectValueFrom(ctx, cpuManagerAttrTypes(), cpuManagerModel{
-		Policy:          optionalString(string(cm.Policy)),
+		Policy:          utils.OptionalString(string(cm.Policy)),
 		PolicyOptions:   policyOptions,
-		ReconcilePeriod: optionalString(cm.ReconcilePeriod),
+		ReconcilePeriod: utils.OptionalString(cm.ReconcilePeriod),
 	})
 	diags.Append(d...)
 
@@ -1507,9 +1529,9 @@ func sksNodepoolReservedResources(ctx context.Context, rr *exoscale.ReservedReso
 	}
 
 	obj, d := types.ObjectValueFrom(ctx, reservedResourcesAttrTypes(), reservedResourcesModel{
-		CPU:              optionalString(rr.CPU),
-		EphemeralStorage: optionalString(rr.EphemeralStorage),
-		Memory:           optionalString(rr.Memory),
+		CPU:              utils.OptionalString(rr.CPU),
+		EphemeralStorage: utils.OptionalString(rr.EphemeralStorage),
+		Memory:           utils.OptionalString(rr.Memory),
 	})
 	diags.Append(d...)
 
@@ -1618,7 +1640,7 @@ func (r *ResourceNodepool) applyNodepoolComputed(
 	}
 
 	if model.CPUManager.IsUnknown() {
-		obj, d := sksNodepoolCPUManager(ctx, nodepool.CPUManager)
+		obj, d := sksNodepoolCPUManager(ctx, nodepool.CPUManager, nil)
 		diags.Append(d...)
 		model.CPUManager = obj
 	} else if !model.CPUManager.IsNull() {
@@ -1633,7 +1655,7 @@ func (r *ResourceNodepool) applyNodepoolComputed(
 		if block.Policy.IsUnknown() {
 			block.Policy = types.StringNull()
 			if nodepool.CPUManager != nil {
-				block.Policy = optionalString(string(nodepool.CPUManager.Policy))
+				block.Policy = utils.OptionalString(string(nodepool.CPUManager.Policy))
 			}
 		}
 		if block.PolicyOptions.IsUnknown() {
@@ -1647,7 +1669,7 @@ func (r *ResourceNodepool) applyNodepoolComputed(
 		if block.ReconcilePeriod.IsUnknown() {
 			block.ReconcilePeriod = types.StringNull()
 			if nodepool.CPUManager != nil {
-				block.ReconcilePeriod = optionalString(nodepool.CPUManager.ReconcilePeriod)
+				block.ReconcilePeriod = utils.OptionalString(nodepool.CPUManager.ReconcilePeriod)
 			}
 		}
 
@@ -1679,19 +1701,19 @@ func (r *ResourceNodepool) applyNodepoolComputed(
 			if block.CPU.IsUnknown() {
 				block.CPU = types.StringNull()
 				if target.api != nil {
-					block.CPU = optionalString(target.api.CPU)
+					block.CPU = utils.OptionalString(target.api.CPU)
 				}
 			}
 			if block.EphemeralStorage.IsUnknown() {
 				block.EphemeralStorage = types.StringNull()
 				if target.api != nil {
-					block.EphemeralStorage = optionalString(target.api.EphemeralStorage)
+					block.EphemeralStorage = utils.OptionalString(target.api.EphemeralStorage)
 				}
 			}
 			if block.Memory.IsUnknown() {
 				block.Memory = types.StringNull()
 				if target.api != nil {
-					block.Memory = optionalString(target.api.Memory)
+					block.Memory = utils.OptionalString(target.api.Memory)
 				}
 			}
 
@@ -1743,7 +1765,25 @@ func (r *ResourceNodepool) applyNodepool(
 	model.InstanceType = types.StringValue(utils.InstanceTypeName(instanceType))
 	model.IPForwarding = types.BoolValue(nodepool.IPForwarding != nil && *nodepool.IPForwarding)
 
-	cpuManager, d := sksNodepoolCPUManager(ctx, nodepool.CPUManager)
+	// The API omits "policy-options" when the nodepool has no options, so an
+	// explicitly configured empty set cannot be read back from it: keep it
+	// from the previous state (an empty set is the only value that the API
+	// both omits and the user can express, so a previous non-empty set is
+	// left to the API's response).
+	var priorPolicyOptions *types.Set
+	if nodepool.CPUManager != nil && len(nodepool.CPUManager.PolicyOptions) == 0 &&
+		!model.CPUManager.IsNull() && !model.CPUManager.IsUnknown() {
+		var prior cpuManagerModel
+		diags.Append(model.CPUManager.As(ctx, &prior, basetypes.ObjectAsOptions{})...)
+		if !diags.HasError() && !prior.PolicyOptions.IsNull() && !prior.PolicyOptions.IsUnknown() {
+			var options []string
+			diags.Append(prior.PolicyOptions.ElementsAs(ctx, &options, false)...)
+			if !diags.HasError() && len(options) == 0 {
+				priorPolicyOptions = &prior.PolicyOptions
+			}
+		}
+	}
+	cpuManager, d := sksNodepoolCPUManager(ctx, nodepool.CPUManager, priorPolicyOptions)
 	diags.Append(d...)
 	model.CPUManager = cpuManager
 

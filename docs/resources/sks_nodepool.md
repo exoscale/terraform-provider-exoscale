@@ -45,14 +45,14 @@ directory for complete configuration examples.
 ### Optional
 
 - `anti_affinity_group_ids` (Set of String) A list of [exoscale_anti_affinity_group](./anti_affinity_group.md) (IDs) to be attached to the managed instances.
-- `cpu_manager` (Attributes) Configuration for this nodepool's [CPU manager](https://kubernetes.io/docs/tasks/administer-cluster/cpu-manager-policy/) (kubelet settings). (see [below for nested schema](#nestedatt--cpu_manager))
+- `cpu_manager` (Attributes) Configuration for this nodepool's [CPU manager](https://kubernetes.io/docs/tasks/administer-cluster/cpu-manager-policy/) (kubelet settings). Removing the block clears the CPU manager settings on the nodepool. (see [below for nested schema](#nestedatt--cpu_manager))
 - `deploy_target_id` (String) A deploy target ID.
 - `description` (String) A free-form text describing the pool.
 - `disk_size` (Number) The managed instances disk size (GiB; default: `50`).
 - `instance_prefix` (String) The string used to prefix the managed instances name (default `pool`).
 - `ip_forwarding` (Boolean) Allow the managed instances to act as routers in their VPC (boolean; default: `false`). A change only applies to the instances created afterwards.
 - `ipv6` (Boolean) Enable IPV6 for the nodepool nodes
-- `kube_reserved` (Attributes) Resources reserved for [kube components](https://kubernetes.io/docs/tasks/administer-cluster/reserve-compute-resources/). (see [below for nested schema](#nestedatt--kube_reserved))
+- `kube_reserved` (Attributes) Resources reserved for [kube components](https://kubernetes.io/docs/tasks/administer-cluster/reserve-compute-resources/). Removing the block clears the reservations on the nodepool. (see [below for nested schema](#nestedatt--kube_reserved))
 - `kubelet_image_gc` (Attributes) Configuration for this nodepool's kubelet image garbage collector. (see [below for nested schema](#nestedatt--kubelet_image_gc))
 - `kubelet_max_pods` (Number) The maximum number of pods per node (default is 110).
 - `labels` (Map of String) A map of key/value labels.
@@ -61,7 +61,7 @@ directory for complete configuration examples.
 - `private_network_ids` (Set of String) A list of [exoscale_private_network](./private_network.md) (IDs) to be attached to the managed instances. Private Networks are deprecated in favor of [VPC](https://community.exoscale.com/product/networking/vpc/).
 - `security_group_ids` (Set of String) A list of exoscale_security_group (IDs) to be attached to the managed instances.
 - `storage_lvm` (Boolean) Create nodes with non-standard partitioning for persistent storage (requires min 100G of disk space) (may only be set at creation time).
-- `system_reserved` (Attributes) Resources reserved for [system components](https://kubernetes.io/docs/tasks/administer-cluster/reserve-compute-resources/). (see [below for nested schema](#nestedatt--system_reserved))
+- `system_reserved` (Attributes) Resources reserved for [system components](https://kubernetes.io/docs/tasks/administer-cluster/reserve-compute-resources/). Removing the block clears the reservations on the nodepool. (see [below for nested schema](#nestedatt--system_reserved))
 - `taints` (Map of String) A map of key/value Kubernetes [taints](https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/) ('taints = { <key> = "<value>:<effect>" }').
 - `timeouts` (Block, Optional) (see [below for nested schema](#nestedblock--timeouts))
 - `vpc` (Attributes) The [VPC](https://community.exoscale.com/product/networking/vpc/) to attach the managed instances to. Removing it detaches them from the VPC. (see [below for nested schema](#nestedatt--vpc))
