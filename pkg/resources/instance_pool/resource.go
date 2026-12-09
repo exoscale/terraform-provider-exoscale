@@ -1004,13 +1004,13 @@ func nullUnknown(model ResourceModel) *ResourceModel {
 // otherwise, sparing API calls.
 func (r *Resource) poolVPCForPlan(ctx context.Context, plan, state *ResourceModel) (*apiVPC, diag.Diagnostics) {
 	_, plannedSubnets, diags := vpcSubnets(ctx, plan.VPC)
-	_, currentSubnets, dg := vpcSubnets(ctx, state.VPC)
+	_, stateSubnets, dg := vpcSubnets(ctx, state.VPC)
 	diags.Append(dg...)
 	if diags.HasError() || r.client == nil || plan.VPC.IsUnknown() {
 		return nil, diags
 	}
 
-	inState := containsAny(currentSubnets)
+	inState := containsAny(stateSubnets)
 	adoptingNewSubnets := false
 	for _, id := range plannedSubnets {
 		adoptingNewSubnets = adoptingNewSubnets || !inState(id)
@@ -1049,7 +1049,7 @@ func (r *Resource) poolVPCForPlan(ctx context.Context, plan, state *ResourceMode
 		return nil, diags
 	}
 
-	_, hidden := splitVisibleAndHiddenSubnets(ipool.Vpc, containsAny(currentSubnets, plannedSubnets), subnets)
+	_, hidden := splitVisibleAndHiddenSubnets(ipool.Vpc, containsAny(stateSubnets, plannedSubnets), subnets)
 
 	return &apiVPC{ID: ipool.Vpc.ID.String(), All: poolSubnetIDs(ipool.Vpc), Hidden: hidden}, diags
 }

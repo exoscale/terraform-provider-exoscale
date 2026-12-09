@@ -46,6 +46,9 @@ resource "exoscale_instance_pool" "test" {
   size               = 1
   disk_size          = 10
   security_group_ids = [data.exoscale_security_group.default.id]
+{{- with .Description }}
+  description        = "{{ . }}"
+{{- end }}
 {{ if .Subnets }}
   vpc = {
     id = exoscale_vpc.{{ .VPC }}.id

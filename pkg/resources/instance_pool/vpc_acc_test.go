@@ -16,8 +16,9 @@ import (
 
 type vpcTestdataSpec struct {
 	testutils.TestdataSpec
-	VPC     string
-	Subnets []string
+	Description string
+	VPC         string
+	Subnets     []string
 }
 
 // checkVPC checks that the pool is attached, in the state and through the
@@ -136,7 +137,22 @@ func testResourceVPC(t *testing.T) {
 				},
 			},
 
-			// 3 Swap: the order is kept, in place.
+			// 3 Updating something else keeps the subnets: the API detaches the
+			// ones left out of the update request.
+			{
+				Config: func() string {
+					spec.Description = "updated"
+					return config("test", "test_a", "test_b")
+				}(),
+				ConfigPlanChecks: expectUpdate,
+				Check: resource.ComposeAggregateTestCheckFunc(
+					testutils.CheckInstancePoolExists(poolResource, &instancePool),
+					resource.TestCheckResourceAttr(poolResource, "description", "updated"),
+					checkVPC(&instancePool, vpc, a, b),
+				),
+			},
+
+			// 4 Swap: the order is kept, in place.
 			{
 				Config:           config("test", "test_b", "test_a"),
 				ConfigPlanChecks: expectUpdate,
@@ -146,7 +162,7 @@ func testResourceVPC(t *testing.T) {
 				),
 			},
 
-			// 4 Detach the last subnet.
+			// 5 Detach the last subnet.
 			{
 				Config:           config("test", "test_b"),
 				ConfigPlanChecks: expectUpdate,
@@ -156,7 +172,7 @@ func testResourceVPC(t *testing.T) {
 				),
 			},
 
-			// 5 Move to another VPC.
+			// 6 Move to another VPC.
 			{
 				Config:           config("other", "other_c"),
 				ConfigPlanChecks: expectUpdate,
@@ -166,7 +182,7 @@ func testResourceVPC(t *testing.T) {
 				),
 			},
 
-			// 6 Removing the VPC detaches everything.
+			// 7 Removing the VPC detaches everything.
 			{
 				Config:           config(""),
 				ConfigPlanChecks: expectUpdate,
@@ -176,7 +192,7 @@ func testResourceVPC(t *testing.T) {
 				),
 			},
 
-			// 7 Attach again to an existing pool.
+			// 8 Attach again to an existing pool.
 			{
 				Config:           config("test", "test_a"),
 				ConfigPlanChecks: expectUpdate,
