@@ -1,0 +1,7 @@
+resource "exoscale_ai_model" "test" {
+  zone = "{{ .Zone }}"
+  name = "{{ .Name }}"
+{{- if .HuggingfaceToken }}
+  huggingface_token = "{{ .HuggingfaceToken }}"
+{{- end }}
+}

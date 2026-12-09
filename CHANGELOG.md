@@ -9,6 +9,9 @@ FEATURES:
 - `exoscale_security_group`: the `name` and `description` attributes are now updated in place. (#673)
 - `exoscale_security_group_rule`: new `ALL` value for protocol. #674
 - `exoscale_instance_pool` resource: new `vpc` attribute (`id` and ordered `subnet_ids`, as in `exoscale_sks_nodepool`) to attach the managed instances to VPC subnets, also exposed by the data sources. Inserting, removing or reordering a subnet detaches the instances from every subnet from that position on, then attaches them again in order. Subnets with public IPv4 addresses attached outside of Terraform are left alone, at their position, unless listed.
+- Dedicated Inference: add `exoscale_ai_model` resource to manage AI models. #632
+- Dedicated Inference: add `exoscale_ai_deployment` resource to manage AI model deployments on GPU instances. #632
+- Dedicated Inference: add `exoscale_ai_api_key` resource. #632
 
 BREAKING CHANGES:
 
