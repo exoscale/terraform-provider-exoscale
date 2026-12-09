@@ -20,7 +20,7 @@ func TestAccDataSourceSKSClusterList(t *testing.T) {
 		ds = "data.exoscale_sks_cluster_list.list"
 	)
 
-	td := sksTestdata{Zone: testZoneName, ID: time.Now().UnixNano()}
+	td := sksTestdata{Zone: testZoneName(), ID: time.Now().UnixNano()}
 	name := testutils.ResourceName(td.ID)
 
 	tftest.Test(t, tftest.TestCase{

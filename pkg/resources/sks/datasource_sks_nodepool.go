@@ -426,7 +426,7 @@ func (d *DataSourceNodepool) Read(ctx context.Context, req datasource.ReadReques
 	state.NvidiaDraDriver = types.BoolValue(nodepool.NvidiaDraDriver != nil && *nodepool.NvidiaDraDriver)
 	state.IPForwarding = types.BoolValue(nodepool.IPForwarding != nil && *nodepool.IPForwarding)
 
-	cpuManager, dg := sksNodepoolCPUManager(ctx, nodepool.CPUManager)
+	cpuManager, dg := sksNodepoolCPUManager(ctx, nodepool.CPUManager, nil)
 	resp.Diagnostics.Append(dg...)
 	state.CPUManager = cpuManager
 

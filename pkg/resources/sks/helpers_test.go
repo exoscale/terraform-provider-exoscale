@@ -253,7 +253,7 @@ func TestSKSNodepoolCPUManager(t *testing.T) {
 
 	ctx := context.Background()
 
-	obj, diags := sksNodepoolCPUManager(ctx, nil)
+	obj, diags := sksNodepoolCPUManager(ctx, nil, nil)
 	assert.False(t, diags.HasError())
 	assert.True(t, obj.IsNull())
 
@@ -261,7 +261,7 @@ func TestSKSNodepoolCPUManager(t *testing.T) {
 		Policy:          egoscale.CPUManagerPolicyStatic,
 		PolicyOptions:   []string{"distribute-cpus-across-numa"},
 		ReconcilePeriod: "10s",
-	})
+	}, nil)
 	assert.False(t, diags.HasError())
 	assert.False(t, obj.IsNull())
 
@@ -273,6 +273,27 @@ func TestSKSNodepoolCPUManager(t *testing.T) {
 	var policyOptions []string
 	assert.False(t, model.PolicyOptions.ElementsAs(ctx, &policyOptions, false).HasError())
 	assert.Equal(t, []string{"distribute-cpus-across-numa"}, policyOptions)
+
+	// The API omits "policy-options" when the nodepool has no options: without
+	// a previous state value the attribute is null...
+	obj, diags = sksNodepoolCPUManager(ctx, &egoscale.CPUManager{
+		Policy: egoscale.CPUManagerPolicyNone,
+	}, nil)
+	assert.False(t, diags.HasError())
+	assert.False(t, obj.As(ctx, &model, basetypes.ObjectAsOptions{}).HasError())
+	assert.True(t, model.PolicyOptions.IsNull())
+
+	// ...but an explicitly configured empty set from the previous state is kept.
+	emptySet, d := types.SetValueFrom(ctx, types.StringType, []string{})
+	assert.False(t, d.HasError())
+	obj, diags = sksNodepoolCPUManager(ctx, &egoscale.CPUManager{
+		Policy: egoscale.CPUManagerPolicyNone,
+	}, &emptySet)
+	assert.False(t, diags.HasError())
+	assert.False(t, obj.As(ctx, &model, basetypes.ObjectAsOptions{}).HasError())
+	assert.False(t, model.PolicyOptions.IsNull())
+	assert.False(t, model.PolicyOptions.ElementsAs(ctx, &policyOptions, false).HasError())
+	assert.Empty(t, policyOptions)
 }
 
 func TestSKSNodepoolReservedResources(t *testing.T) {

@@ -23,6 +23,19 @@ resource "exoscale_sks_nodepool" "test" {
     test = "acctest"
   }
 
+  cpu_manager = {
+    policy           = "none"
+    reconcile_period = "15s"
+  }
+
+  kube_reserved = {
+    cpu = "200m"
+  }
+
+  system_reserved = {
+    memory = "256Mi"
+  }
+
   timeouts {
     delete = "10m"
   }
