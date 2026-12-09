@@ -232,6 +232,7 @@ func testResource(t *testing.T) {
 					resource.TestCheckResourceAttr(poolResource, "user_data", userData+"-updated"),
 					resource.TestCheckResourceAttr(poolResource, "virtual_machines.#", "2"),
 					resource.TestCheckResourceAttr(poolResource, "instances.#", "2"),
+					checkVPC(&instancePool, "exoscale_vpc.test", "exoscale_vpc_subnet.test_a", "exoscale_vpc_subnet.test_b"),
 				),
 			},
 
@@ -260,6 +261,7 @@ func testResource(t *testing.T) {
 					resource.TestCheckNoResourceAttr(poolResource, "network_ids.#"),
 					resource.TestCheckResourceAttr(poolResource, "anti_affinity_group_ids.#", "1"),
 					resource.TestCheckResourceAttr(poolResource, "instances.#", "2"),
+					checkVPC(&instancePool, ""),
 				),
 			},
 

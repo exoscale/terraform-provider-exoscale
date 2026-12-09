@@ -1,0 +1,65 @@
+data "exoscale_template" "ubuntu" {
+  zone = "{{ .Zone }}"
+  name = "Linux Ubuntu 22.04 LTS 64-bit"
+}
+
+data "exoscale_security_group" "default" {
+  name = "default"
+}
+
+resource "exoscale_vpc" "test" {
+  zone = "{{ .Zone }}"
+  name = "terraform-provider-test-{{ .ID }}"
+}
+
+resource "exoscale_vpc_subnet" "test_a" {
+  zone       = "{{ .Zone }}"
+  vpc_id     = exoscale_vpc.test.id
+  name       = "terraform-provider-test-a-{{ .ID }}"
+  ipv4_block = "10.0.0.0/24"
+}
+
+resource "exoscale_vpc_subnet" "test_b" {
+  zone       = "{{ .Zone }}"
+  vpc_id     = exoscale_vpc.test.id
+  name       = "terraform-provider-test-b-{{ .ID }}"
+  ipv4_block = "10.0.2.0/24"
+}
+
+resource "exoscale_vpc" "other" {
+  zone = "{{ .Zone }}"
+  name = "terraform-provider-test-other-{{ .ID }}"
+}
+
+resource "exoscale_vpc_subnet" "other_c" {
+  zone       = "{{ .Zone }}"
+  vpc_id     = exoscale_vpc.other.id
+  name       = "terraform-provider-test-c-{{ .ID }}"
+  ipv4_block = "10.0.3.0/24"
+}
+
+resource "exoscale_instance_pool" "test" {
+  zone               = "{{ .Zone }}"
+  name               = "terraform-provider-test-{{ .ID }}"
+  template_id        = data.exoscale_template.ubuntu.id
+  instance_type      = "standard.tiny"
+  size               = 1
+  disk_size          = 10
+  security_group_ids = [data.exoscale_security_group.default.id]
+{{- with .Description }}
+  description        = "{{ . }}"
+{{- end }}
+{{ if .Subnets }}
+  vpc = {
+    id = exoscale_vpc.{{ .VPC }}.id
+    subnet_ids = [
+{{- range .Subnets }}
+      exoscale_vpc_subnet.{{ . }}.id,
+{{- end }}
+    ]
+  }
+{{ end }}
+  timeouts {
+    delete = "10m"
+  }
+}

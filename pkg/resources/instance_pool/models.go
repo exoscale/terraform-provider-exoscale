@@ -245,6 +245,28 @@ func applyPool( //nolint:gocyclo
 		}
 	}
 
+	// Subnets with public IPv4 addresses are left alone unless in the state.
+	_, current, dg := vpcSubnets(ctx, model.VPC)
+	diags.Append(dg...)
+	if diags.HasError() {
+		return diags
+	}
+
+	subnets, err := getSubnets(ctx, client, pool.Vpc)
+	if err != nil {
+		diags.AddError("unable to retrieve the VPC subnets of the instance pool", err.Error())
+		return diags
+	}
+
+	visible, _ := splitVisibleAndHiddenSubnets(pool.Vpc, containsAny(current), subnets)
+	vpc, dg := vpcFromAPI(ctx, pool.Vpc, visible)
+	diags.Append(dg...)
+	if diags.HasError() {
+		return diags
+	}
+
+	model.VPC = vpc
+
 	instances, ids, dg := poolInstances(ctx, client, pool)
 	diags.Append(dg...)
 	if diags.HasError() {
