@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.79.0
 
 FEATURES:
 
