@@ -36,7 +36,7 @@ func TestAccResourceSKSKubeconfig(t *testing.T) {
 		sksCluster egoscale.SKSCluster
 	)
 
-	td := sksTestdata{Zone: testZoneName, ID: time.Now().UnixNano()}
+	td := sksTestdata{Zone: testZoneName(), ID: time.Now().UnixNano()}
 
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { testutils.AccPreCheck(t) },

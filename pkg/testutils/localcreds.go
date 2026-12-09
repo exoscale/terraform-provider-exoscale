@@ -13,8 +13,11 @@ const DefaultLocalAccount = "owner-production"
 
 // LoadLocalCreds reads an Exoscale account block from the local exoscale.toml
 // whose name contains `account` and exports its credentials to the test
-// process via t.Setenv. The config file is resolved in the same order as the
-// CLI: $EXOSCALE_CONFIG if set, otherwise $UserConfigDir/exoscale/exoscale.toml
+// process via t.Setenv: EXOSCALE_API_KEY, EXOSCALE_API_SECRET, and, when the
+// block defines them, EXOSCALE_ZONE, EXOSCALE_API_ENDPOINT and EXOSCALE_API_ENVIRONMENT.
+// The config file is resolved in
+// the same order as the CLI: $EXOSCALE_CONFIG if set, otherwise
+// $UserConfigDir/exoscale/exoscale.toml
 // (e.g. ~/.config/exoscale/exoscale.toml on Linux,
 // ~/Library/Application Support/exoscale/exoscale.toml on macOS).
 //
@@ -27,6 +30,7 @@ const DefaultLocalAccount = "owner-production"
 func LoadLocalCreds(t *testing.T, account string) {
 	t.Helper()
 
+	explicit := account != ""
 	if account == "" {
 		account = DefaultLocalAccount
 	}
@@ -58,10 +62,35 @@ func LoadLocalCreds(t *testing.T, account string) {
 		if zone := tomlStringValue(block, "defaultZone"); zone != "" {
 			t.Setenv("EXOSCALE_ZONE", zone)
 		}
+		if endpoint := tomlStringValue(block, "endpoint"); endpoint != "" {
+			t.Setenv("EXOSCALE_API_ENDPOINT", endpoint)
+		}
+		if environment := tomlStringValue(block, "environment"); environment != "" {
+			t.Setenv("EXOSCALE_API_ENVIRONMENT", environment)
+		}
 		return
 	}
 
-	t.Fatalf("LoadLocalCreds: no account matching %q in %s", account, path)
+	if explicit {
+		t.Fatalf("LoadLocalCreds: no account matching %q in %s", account, path)
+	}
+	// The default account is not in the local config: the caller probably
+	// only wants the non-local tests, skip rather than fail.
+	t.Skipf("LoadLocalCreds: no account matching the default %q in %s; pass -account=<name> to select an account", account, path)
+}
+
+// RunLocal loads the local account's credentials for t (see LoadLocalCreds)
+// and then runs f as a subtest of t.
+//
+// The subtest indirection matters: LoadLocalCreds sets environment variables
+// with t.Setenv, and since Go 1.24 a test that calls t.Setenv may not call
+// t.Parallel. Acceptance tests call t.Parallel, so they must run on a
+// different *testing.T than the one that loaded the credentials.
+func RunLocal(t *testing.T, account, name string, f func(t *testing.T)) {
+	t.Helper()
+
+	LoadLocalCreds(t, account)
+	t.Run(name, f)
 }
 
 // tomlStringValue extracts a single-quoted string value for `key` from a raw
