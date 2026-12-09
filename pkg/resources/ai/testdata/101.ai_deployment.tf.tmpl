@@ -1,0 +1,19 @@
+resource "exoscale_ai_model" "test" {
+  zone = "{{ .Zone }}"
+  {{/* Tiny random model whose attention heads are wide enough for vLLM
+       (head_dim 64). */}}
+  name = "hmellor/tiny-random-LlamaForCausalLM"
+}
+
+resource "exoscale_ai_deployment" "test" {
+  zone      = "{{ .Zone }}"
+  name      = "{{ .Name }}"
+  model_id  = exoscale_ai_model.test.id
+  gpu_type  = "{{ .GpuType }}"
+  gpu_count = 1
+  replicas  = 1
+
+  inference_engine_parameters = [
+    "{{ .Parameter }}",
+  ]
+}
