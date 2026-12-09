@@ -40,6 +40,7 @@ type DataSourceNodepoolModel struct {
 
 	AntiAffinityGroupIDs types.Set    `tfsdk:"anti_affinity_group_ids"`
 	CreatedAt            types.String `tfsdk:"created_at"`
+	CPUManager           types.Object `tfsdk:"cpu_manager"`
 	DeployTargetID       types.String `tfsdk:"deploy_target_id"`
 	Description          types.String `tfsdk:"description"`
 	DiskSize             types.Int64  `tfsdk:"disk_size"`
@@ -48,6 +49,7 @@ type DataSourceNodepoolModel struct {
 	InstanceType         types.String `tfsdk:"instance_type"`
 	IPForwarding         types.Bool   `tfsdk:"ip_forwarding"`
 	KubeletMaxPods       types.Int64  `tfsdk:"kubelet_max_pods"`
+	KubeReserved         types.Object `tfsdk:"kube_reserved"`
 	Labels               types.Map    `tfsdk:"labels"`
 	NvidiaDraDriver      types.Bool   `tfsdk:"nvidia_dra_driver"`
 	NvidiaMigProfile     types.String `tfsdk:"nvidia_mig_profile"`
@@ -57,6 +59,7 @@ type DataSourceNodepoolModel struct {
 	Size                 types.Int64  `tfsdk:"size"`
 	State                types.String `tfsdk:"state"`
 	StorageLVM           types.Bool   `tfsdk:"storage_lvm"`
+	SystemReserved       types.Object `tfsdk:"system_reserved"`
 	Taints               types.Map    `tfsdk:"taints"`
 	TemplateID           types.String `tfsdk:"template_id"`
 	Version              types.String `tfsdk:"version"`
@@ -122,6 +125,29 @@ func (d *DataSourceNodepool) Schema(ctx context.Context, req datasource.SchemaRe
 				MarkdownDescription: "The pool creation date.",
 				Computed:            true,
 			},
+			"cpu_manager": schema.SingleNestedAttribute{
+				Description:         "Configuration for this nodepool's CPU manager (kubelet settings).",
+				MarkdownDescription: "Configuration for this nodepool's [CPU manager](https://kubernetes.io/docs/tasks/administer-cluster/cpu-manager-policy/) (kubelet settings).",
+				Computed:            true,
+				Attributes: map[string]schema.Attribute{
+					"policy": schema.StringAttribute{
+						Description:         "The CPU management policy used by the kubelet ('static' grants exclusive CPUs to Guaranteed pods requesting integer CPU limits; 'none' does not).",
+						MarkdownDescription: "The CPU management policy used by the kubelet (`static` grants exclusive CPUs to [Guaranteed](https://kubernetes.io/docs/concepts/workloads/pods/pod-qos/) pods requesting integer CPU limits; `none` does not).",
+						Computed:            true,
+					},
+					"policy_options": schema.SetAttribute{
+						Description:         "CPU manager policy options refining the behavior of the 'static' policy (only valid with 'static').",
+						MarkdownDescription: "CPU manager policy options refining the behavior of the `static` policy (only valid with `static`).",
+						ElementType:         types.StringType,
+						Computed:            true,
+					},
+					"reconcile_period": schema.StringAttribute{
+						Description:         "The CPU manager reconcile period used by the kubelet (k8s duration format, e.g. '10s').",
+						MarkdownDescription: "The CPU manager reconcile period used by the kubelet (k8s duration format, e.g. `10s`).",
+						Computed:            true,
+					},
+				},
+			},
 			"deploy_target_id": schema.StringAttribute{
 				Description:         "A deploy target ID.",
 				MarkdownDescription: "A deploy target ID.",
@@ -161,6 +187,28 @@ func (d *DataSourceNodepool) Schema(ctx context.Context, req datasource.SchemaRe
 				Description:         "The maximum number of pods per node.",
 				MarkdownDescription: "The maximum number of pods per node.",
 				Computed:            true,
+			},
+			"kube_reserved": schema.SingleNestedAttribute{
+				Description:         "Resources reserved for kube components.",
+				MarkdownDescription: "Resources reserved for [kube components](https://kubernetes.io/docs/tasks/administer-cluster/reserve-compute-resources/).",
+				Computed:            true,
+				Attributes: map[string]schema.Attribute{
+					"cpu": schema.StringAttribute{
+						Description:         "The CPU reservation, e.g. '200m'.",
+						MarkdownDescription: "The CPU reservation, e.g. `200m`.",
+						Computed:            true,
+					},
+					"ephemeral_storage": schema.StringAttribute{
+						Description:         "The ephemeral storage reservation, e.g. '1Gi'.",
+						MarkdownDescription: "The ephemeral storage reservation, e.g. `1Gi`.",
+						Computed:            true,
+					},
+					"memory": schema.StringAttribute{
+						Description:         "The memory reservation, e.g. '512Mi'.",
+						MarkdownDescription: "The memory reservation, e.g. `512Mi`.",
+						Computed:            true,
+					},
+				},
 			},
 			"labels": schema.MapAttribute{
 				Description:         "A map of key/value labels.",
@@ -209,6 +257,28 @@ func (d *DataSourceNodepool) Schema(ctx context.Context, req datasource.SchemaRe
 				Description:         "Whether nodes were created with non-standard partitioning for persistent storage.",
 				MarkdownDescription: "Whether nodes were created with non-standard partitioning for persistent storage.",
 				Computed:            true,
+			},
+			"system_reserved": schema.SingleNestedAttribute{
+				Description:         "Resources reserved for system components.",
+				MarkdownDescription: "Resources reserved for [system components](https://kubernetes.io/docs/tasks/administer-cluster/reserve-compute-resources/).",
+				Computed:            true,
+				Attributes: map[string]schema.Attribute{
+					"cpu": schema.StringAttribute{
+						Description:         "The CPU reservation, e.g. '200m'.",
+						MarkdownDescription: "The CPU reservation, e.g. `200m`.",
+						Computed:            true,
+					},
+					"ephemeral_storage": schema.StringAttribute{
+						Description:         "The ephemeral storage reservation, e.g. '1Gi'.",
+						MarkdownDescription: "The ephemeral storage reservation, e.g. `1Gi`.",
+						Computed:            true,
+					},
+					"memory": schema.StringAttribute{
+						Description:         "The memory reservation, e.g. '512Mi'.",
+						MarkdownDescription: "The memory reservation, e.g. `512Mi`.",
+						Computed:            true,
+					},
+				},
 			},
 			"taints": schema.MapAttribute{
 				Description:         `A map of key/value Kubernetes taints ("<value>:<effect>").`,
@@ -356,6 +426,10 @@ func (d *DataSourceNodepool) Read(ctx context.Context, req datasource.ReadReques
 	state.NvidiaDraDriver = types.BoolValue(nodepool.NvidiaDraDriver != nil && *nodepool.NvidiaDraDriver)
 	state.IPForwarding = types.BoolValue(nodepool.IPForwarding != nil && *nodepool.IPForwarding)
 
+	cpuManager, dg := sksNodepoolCPUManager(ctx, nodepool.CPUManager)
+	resp.Diagnostics.Append(dg...)
+	state.CPUManager = cpuManager
+
 	state.DeployTargetID = types.StringNull()
 	if nodepool.DeployTarget != nil {
 		state.DeployTargetID = types.StringValue(nodepool.DeployTarget.ID.String())
@@ -375,6 +449,14 @@ func (d *DataSourceNodepool) Read(ctx context.Context, req datasource.ReadReques
 	if nodepool.KubeletMaxPods != nil {
 		state.KubeletMaxPods = types.Int64Value(*nodepool.KubeletMaxPods)
 	}
+
+	kubeReserved, dg := sksNodepoolReservedResources(ctx, nodepool.KubeReserved)
+	resp.Diagnostics.Append(dg...)
+	state.KubeReserved = kubeReserved
+
+	systemReserved, dg := sksNodepoolReservedResources(ctx, nodepool.SystemReserved)
+	resp.Diagnostics.Append(dg...)
+	state.SystemReserved = systemReserved
 
 	state.InstanceType = types.StringNull()
 	if nodepool.InstanceType != nil {
