@@ -18,7 +18,7 @@ func TestAccDataSourceSKSNodepool(t *testing.T) {
 		dsByName = "data.exoscale_sks_nodepool.by_name"
 	)
 
-	td := sksTestdata{Zone: testZoneName, ID: time.Now().UnixNano()}
+	td := sksTestdata{Zone: testZoneName(), ID: time.Now().UnixNano()}
 	name := testutils.ResourceName(td.ID)
 
 	tftest.Test(t, tftest.TestCase{
@@ -42,6 +42,14 @@ func TestAccDataSourceSKSNodepool(t *testing.T) {
 					tftest.TestCheckResourceAttrPair(r, "name", dsByID, "name"),
 					tftest.TestCheckResourceAttrPair(r, "cluster_id", dsByID, "cluster_id"),
 					tftest.TestCheckResourceAttrPair(r, "created_at", dsByID, "created_at"),
+					tftest.TestCheckResourceAttrPair(r, "cpu_manager.policy", dsByID, "cpu_manager.policy"),
+					tftest.TestCheckResourceAttrPair(r, "cpu_manager.reconcile_period", dsByID, "cpu_manager.reconcile_period"),
+					tftest.TestCheckResourceAttrPair(r, "kube_reserved.cpu", dsByID, "kube_reserved.cpu"),
+					tftest.TestCheckResourceAttrPair(r, "system_reserved.memory", dsByID, "system_reserved.memory"),
+					tftest.TestCheckResourceAttr(dsByID, "cpu_manager.policy", "none"),
+					tftest.TestCheckResourceAttr(dsByID, "cpu_manager.reconcile_period", "15s"),
+					tftest.TestCheckResourceAttr(dsByID, "kube_reserved.cpu", "200m"),
+					tftest.TestCheckResourceAttr(dsByID, "system_reserved.memory", "256Mi"),
 					tftest.TestCheckResourceAttrPair(r, "description", dsByID, "description"),
 					tftest.TestCheckResourceAttrPair(r, "disk_size", dsByID, "disk_size"),
 					tftest.TestCheckResourceAttrPair(r, "instance_pool_id", dsByID, "instance_pool_id"),
@@ -60,6 +68,14 @@ func TestAccDataSourceSKSNodepool(t *testing.T) {
 					tftest.TestCheckResourceAttrPair(r, "name", dsByName, "name"),
 					tftest.TestCheckResourceAttrPair(r, "cluster_id", dsByName, "cluster_id"),
 					tftest.TestCheckResourceAttrPair(r, "created_at", dsByName, "created_at"),
+					tftest.TestCheckResourceAttrPair(r, "cpu_manager.policy", dsByName, "cpu_manager.policy"),
+					tftest.TestCheckResourceAttrPair(r, "cpu_manager.reconcile_period", dsByName, "cpu_manager.reconcile_period"),
+					tftest.TestCheckResourceAttrPair(r, "kube_reserved.cpu", dsByName, "kube_reserved.cpu"),
+					tftest.TestCheckResourceAttrPair(r, "system_reserved.memory", dsByName, "system_reserved.memory"),
+					tftest.TestCheckResourceAttr(dsByName, "cpu_manager.policy", "none"),
+					tftest.TestCheckResourceAttr(dsByName, "cpu_manager.reconcile_period", "15s"),
+					tftest.TestCheckResourceAttr(dsByName, "kube_reserved.cpu", "200m"),
+					tftest.TestCheckResourceAttr(dsByName, "system_reserved.memory", "256Mi"),
 					tftest.TestCheckResourceAttrPair(r, "description", dsByName, "description"),
 					tftest.TestCheckResourceAttrPair(r, "disk_size", dsByName, "disk_size"),
 					tftest.TestCheckResourceAttrPair(r, "instance_pool_id", dsByName, "instance_pool_id"),

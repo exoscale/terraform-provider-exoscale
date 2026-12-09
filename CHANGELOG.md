@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+FEATURES:
+- `exoscale_sks_nodepool` resource and data sources: new `cpu_manager` block (`policy`, `policy_options`, `reconcile_period`) to configure the kubelet CPU manager policy, and new `kube_reserved` and `system_reserved` blocks (`cpu`, `memory`, `ephemeral_storage`) to reserve resources for kube and system components. Removing a block clears the corresponding settings on the nodepool.
+
+DEPENDENCIES:
+- Upgrade `github.com/exoscale/egoscale/v3` to v3.1.66.
+
+
 ## 0.79.1
 
 BUG FIXES:

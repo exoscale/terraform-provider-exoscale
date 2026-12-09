@@ -21,6 +21,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/objectplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/setplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
@@ -70,6 +71,34 @@ func kubeletGCAttrTypes() map[string]attr.Type {
 	}
 }
 
+type cpuManagerModel struct {
+	Policy          types.String `tfsdk:"policy"`
+	PolicyOptions   types.Set    `tfsdk:"policy_options"`
+	ReconcilePeriod types.String `tfsdk:"reconcile_period"`
+}
+
+func cpuManagerAttrTypes() map[string]attr.Type {
+	return map[string]attr.Type{
+		"policy":           types.StringType,
+		"policy_options":   types.SetType{ElemType: types.StringType},
+		"reconcile_period": types.StringType,
+	}
+}
+
+type reservedResourcesModel struct {
+	CPU              types.String `tfsdk:"cpu"`
+	EphemeralStorage types.String `tfsdk:"ephemeral_storage"`
+	Memory           types.String `tfsdk:"memory"`
+}
+
+func reservedResourcesAttrTypes() map[string]attr.Type {
+	return map[string]attr.Type{
+		"cpu":               types.StringType,
+		"ephemeral_storage": types.StringType,
+		"memory":            types.StringType,
+	}
+}
+
 type vpcModel struct {
 	ID        types.String `tfsdk:"id"`
 	SubnetIDs types.List   `tfsdk:"subnet_ids"`
@@ -88,6 +117,7 @@ type ResourceNodepoolModel struct {
 	Zone                 types.String `tfsdk:"zone"`
 	AntiAffinityGroupIDs types.Set    `tfsdk:"anti_affinity_group_ids"`
 	CreatedAt            types.String `tfsdk:"created_at"`
+	CPUManager           types.Object `tfsdk:"cpu_manager"`
 	DeployTargetID       types.String `tfsdk:"deploy_target_id"`
 	Description          types.String `tfsdk:"description"`
 	DiskSize             types.Int64  `tfsdk:"disk_size"`
@@ -96,6 +126,7 @@ type ResourceNodepoolModel struct {
 	InstanceType         types.String `tfsdk:"instance_type"`
 	IPForwarding         types.Bool   `tfsdk:"ip_forwarding"`
 	KubeletMaxPods       types.Int64  `tfsdk:"kubelet_max_pods"`
+	KubeReserved         types.Object `tfsdk:"kube_reserved"`
 	Labels               types.Map    `tfsdk:"labels"`
 	Name                 types.String `tfsdk:"name"`
 	NvidiaDraDriver      types.Bool   `tfsdk:"nvidia_dra_driver"`
@@ -106,6 +137,7 @@ type ResourceNodepoolModel struct {
 	Size                 types.Int64  `tfsdk:"size"`
 	State                types.String `tfsdk:"state"`
 	StorageLVM           types.Bool   `tfsdk:"storage_lvm"`
+	SystemReserved       types.Object `tfsdk:"system_reserved"`
 	Taints               types.Map    `tfsdk:"taints"`
 	TemplateID           types.String `tfsdk:"template_id"`
 	Version              types.String `tfsdk:"version"`
@@ -167,6 +199,44 @@ func (r *ResourceNodepool) Schema(ctx context.Context, req resource.SchemaReques
 				Description:         "The pool creation date.",
 				MarkdownDescription: "The pool creation date.",
 				Computed:            true,
+			},
+			"cpu_manager": schema.SingleNestedAttribute{
+				Description:         "Configuration for this nodepool's CPU manager (kubelet settings). Removing the block clears the CPU manager settings on the nodepool.",
+				MarkdownDescription: "Configuration for this nodepool's [CPU manager](https://kubernetes.io/docs/tasks/administer-cluster/cpu-manager-policy/) (kubelet settings). Removing the block clears the CPU manager settings on the nodepool.",
+				Optional:            true,
+				Attributes: map[string]schema.Attribute{
+					"policy": schema.StringAttribute{
+						Description:         "The CPU management policy used by the kubelet ('static' grants exclusive CPUs to Guaranteed pods requesting integer CPU limits; 'none' does not).",
+						MarkdownDescription: "The CPU management policy used by the kubelet (`static` grants exclusive CPUs to [Guaranteed](https://kubernetes.io/docs/concepts/workloads/pods/pod-qos/) pods requesting integer CPU limits; `none` does not).",
+						Optional:            true,
+						Computed:            true,
+						PlanModifiers: []planmodifier.String{
+							stringplanmodifier.UseStateForUnknown(),
+						},
+						Validators: []validator.String{
+							stringvalidator.OneOf("static", "none"),
+						},
+					},
+					"policy_options": schema.SetAttribute{
+						Description:         "CPU manager policy options refining the behavior of the 'static' policy (only valid with 'static').",
+						MarkdownDescription: "CPU manager policy options refining the behavior of the `static` policy (only valid with `static`).",
+						ElementType:         types.StringType,
+						Optional:            true,
+						Computed:            true,
+						PlanModifiers: []planmodifier.Set{
+							setplanmodifier.UseStateForUnknown(),
+						},
+					},
+					"reconcile_period": schema.StringAttribute{
+						Description:         "The CPU manager reconcile period used by the kubelet (k8s duration format, e.g. '10s').",
+						MarkdownDescription: "The CPU manager reconcile period used by the kubelet (k8s duration format, e.g. `10s`).",
+						Optional:            true,
+						Computed:            true,
+						PlanModifiers: []planmodifier.String{
+							stringplanmodifier.UseStateForUnknown(),
+						},
+					},
+				},
 			},
 			"deploy_target_id": schema.StringAttribute{
 				Description:         "A deploy target ID.",
@@ -250,6 +320,40 @@ func (r *ResourceNodepool) Schema(ctx context.Context, req resource.SchemaReques
 					int64planmodifier.UseStateForUnknown(),
 				},
 			},
+			"kube_reserved": schema.SingleNestedAttribute{
+				Description:         "Resources reserved for kube components. Removing the block clears the reservations on the nodepool.",
+				MarkdownDescription: "Resources reserved for [kube components](https://kubernetes.io/docs/tasks/administer-cluster/reserve-compute-resources/). Removing the block clears the reservations on the nodepool.",
+				Optional:            true,
+				Attributes: map[string]schema.Attribute{
+					"cpu": schema.StringAttribute{
+						Description:         "The CPU reservation, e.g. '200m'.",
+						MarkdownDescription: "The CPU reservation, e.g. `200m`.",
+						Optional:            true,
+						Computed:            true,
+						PlanModifiers: []planmodifier.String{
+							stringplanmodifier.UseStateForUnknown(),
+						},
+					},
+					"ephemeral_storage": schema.StringAttribute{
+						Description:         "The ephemeral storage reservation, e.g. '1Gi'.",
+						MarkdownDescription: "The ephemeral storage reservation, e.g. `1Gi`.",
+						Optional:            true,
+						Computed:            true,
+						PlanModifiers: []planmodifier.String{
+							stringplanmodifier.UseStateForUnknown(),
+						},
+					},
+					"memory": schema.StringAttribute{
+						Description:         "The memory reservation, e.g. '512Mi'.",
+						MarkdownDescription: "The memory reservation, e.g. `512Mi`.",
+						Optional:            true,
+						Computed:            true,
+						PlanModifiers: []planmodifier.String{
+							stringplanmodifier.UseStateForUnknown(),
+						},
+					},
+				},
+			},
 			"labels": schema.MapAttribute{
 				Description:         "A map of key/value labels.",
 				MarkdownDescription: "A map of key/value labels.",
@@ -310,6 +414,40 @@ func (r *ResourceNodepool) Schema(ctx context.Context, req resource.SchemaReques
 				Optional:            true,
 				Computed:            true,
 				Default:             booldefault.StaticBool(false),
+			},
+			"system_reserved": schema.SingleNestedAttribute{
+				Description:         "Resources reserved for system components. Removing the block clears the reservations on the nodepool.",
+				MarkdownDescription: "Resources reserved for [system components](https://kubernetes.io/docs/tasks/administer-cluster/reserve-compute-resources/). Removing the block clears the reservations on the nodepool.",
+				Optional:            true,
+				Attributes: map[string]schema.Attribute{
+					"cpu": schema.StringAttribute{
+						Description:         "The CPU reservation, e.g. '200m'.",
+						MarkdownDescription: "The CPU reservation, e.g. `200m`.",
+						Optional:            true,
+						Computed:            true,
+						PlanModifiers: []planmodifier.String{
+							stringplanmodifier.UseStateForUnknown(),
+						},
+					},
+					"ephemeral_storage": schema.StringAttribute{
+						Description:         "The ephemeral storage reservation, e.g. '1Gi'.",
+						MarkdownDescription: "The ephemeral storage reservation, e.g. `1Gi`.",
+						Optional:            true,
+						Computed:            true,
+						PlanModifiers: []planmodifier.String{
+							stringplanmodifier.UseStateForUnknown(),
+						},
+					},
+					"memory": schema.StringAttribute{
+						Description:         "The memory reservation, e.g. '512Mi'.",
+						MarkdownDescription: "The memory reservation, e.g. `512Mi`.",
+						Optional:            true,
+						Computed:            true,
+						PlanModifiers: []planmodifier.String{
+							stringplanmodifier.UseStateForUnknown(),
+						},
+					},
+				},
 			},
 			"taints": schema.MapAttribute{
 				Description:         `A map of key/value Kubernetes taints ('taints = { <key> = "<value>:<effect>" }').`,
@@ -407,6 +545,9 @@ func (r *ResourceNodepool) ImportState(ctx context.Context, req resource.ImportS
 		AntiAffinityGroupIDs: types.SetNull(types.StringType),
 		PrivateNetworkIDs:    types.SetNull(types.StringType),
 		SecurityGroupIDs:     types.SetNull(types.StringType),
+		CPUManager:           types.ObjectNull(cpuManagerAttrTypes()),
+		KubeReserved:         types.ObjectNull(reservedResourcesAttrTypes()),
+		SystemReserved:       types.ObjectNull(reservedResourcesAttrTypes()),
 		KubeletImageGC:       types.ObjectNull(kubeletGCAttrTypes()),
 		VPC:                  types.ObjectNull(vpcAttrTypes()),
 		Timeouts:             t,
@@ -620,6 +761,24 @@ func (r *ResourceNodepool) Create(ctx context.Context, req resource.CreateReques
 			LowThreshold:  b.LowThreshold.ValueInt64(),
 		}
 	}
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	if cm, ok := r.cpuManagerBlock(ctx, plan, &resp.Diagnostics); ok {
+		createReq.CPUManager = cm
+	}
+	if kr, ok := r.reservedResourcesBlock(ctx, plan.KubeReserved, &resp.Diagnostics); ok {
+		createReq.KubeReserved = kr
+	}
+	if sr, ok := r.reservedResourcesBlock(ctx, plan.SystemReserved, &resp.Diagnostics); ok {
+		createReq.SystemReserved = sr
+	}
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	r.checkCPUManagerPolicy(ctx, plan, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -852,6 +1011,15 @@ func (r *ResourceNodepool) Update(ctx context.Context, req resource.UpdateReques
 		Taints:             nodepool.Taints,
 		// The API detaches the nodepool from its VPC when "vpc" is null.
 		Vpc: (*exoscale.UpdateSKSNodepoolRequestVpc)(nodepool.Vpc),
+		// CPUManager, KubeReserved and SystemReserved are left nil (null, a
+		// no-op for the API) unless the plan changes them: a changed value is
+		// sent as is, a removed block is sent as an empty object, which the
+		// API treats as a removal.
+	}
+
+	r.checkCPUManagerPolicy(ctx, plan, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
 	}
 
 	var updated bool
@@ -869,6 +1037,21 @@ func (r *ResourceNodepool) Update(ctx context.Context, req resource.UpdateReques
 			aags[i] = exoscale.AntiAffinityGroup{ID: exoscale.UUID(id)}
 		}
 		updateReq.AntiAffinityGroups = aags
+		updated = true
+	}
+
+	if !plan.CPUManager.Equal(state.CPUManager) {
+		if cm, ok := r.cpuManagerBlock(ctx, plan, &resp.Diagnostics); ok {
+			updateReq.CPUManager = cm
+		} else {
+			// The block was removed from the configuration: send an empty
+			// object so the API clears the CPU manager settings (null is a
+			// no-op).
+			updateReq.CPUManager = &exoscale.CPUManager{}
+		}
+		if resp.Diagnostics.HasError() {
+			return
+		}
 		updated = true
 	}
 
@@ -997,6 +1180,36 @@ func (r *ResourceNodepool) Update(ctx context.Context, req resource.UpdateReques
 		if !plan.KubeletMaxPods.IsNull() && !plan.KubeletMaxPods.IsUnknown() {
 			v := plan.KubeletMaxPods.ValueInt64()
 			updateReq.KubeletMaxPods = &v
+		}
+		updated = true
+	}
+
+	if !plan.KubeReserved.Equal(state.KubeReserved) {
+		if kr, ok := r.reservedResourcesBlock(ctx, plan.KubeReserved, &resp.Diagnostics); ok {
+			updateReq.KubeReserved = kr
+		} else {
+			// The block was removed from the configuration: send an empty
+			// object so the API clears the kube component reservations (null
+			// is a no-op).
+			updateReq.KubeReserved = &exoscale.ReservedResources{}
+		}
+		if resp.Diagnostics.HasError() {
+			return
+		}
+		updated = true
+	}
+
+	if !plan.SystemReserved.Equal(state.SystemReserved) {
+		if sr, ok := r.reservedResourcesBlock(ctx, plan.SystemReserved, &resp.Diagnostics); ok {
+			updateReq.SystemReserved = sr
+		} else {
+			// The block was removed from the configuration: send an empty
+			// object so the API clears the system component reservations
+			// (null is a no-op).
+			updateReq.SystemReserved = &exoscale.ReservedResources{}
+		}
+		if resp.Diagnostics.HasError() {
+			return
 		}
 		updated = true
 	}
@@ -1136,6 +1349,100 @@ func (r *ResourceNodepool) kubeletGCBlock(ctx context.Context, m ResourceNodepoo
 	return block, true
 }
 
+// cpuManagerBlock decodes the "cpu_manager" nested object from a model into an
+// egoscale CPUManager, or (nil, false) if it is not set.
+func (r *ResourceNodepool) cpuManagerBlock(ctx context.Context, m ResourceNodepoolModel, diags *diag.Diagnostics) (*exoscale.CPUManager, bool) {
+	if m.CPUManager.IsNull() || m.CPUManager.IsUnknown() {
+		return nil, false
+	}
+
+	var block cpuManagerModel
+	diags.Append(m.CPUManager.As(ctx, &block, basetypes.ObjectAsOptions{})...)
+	if diags.HasError() {
+		return nil, false
+	}
+
+	var policyOptions []string
+	if !block.PolicyOptions.IsNull() && !block.PolicyOptions.IsUnknown() {
+		diags.Append(block.PolicyOptions.ElementsAs(ctx, &policyOptions, false)...)
+		if diags.HasError() {
+			return nil, false
+		}
+	}
+
+	return &exoscale.CPUManager{
+		Policy:          exoscale.CPUManagerPolicy(block.Policy.ValueString()),
+		PolicyOptions:   policyOptions,
+		ReconcilePeriod: block.ReconcilePeriod.ValueString(),
+	}, true
+}
+
+// reservedResourcesBlock decodes a "kube_reserved" or "system_reserved" nested
+// object from a model into an egoscale ReservedResources, or (nil, false) if
+// it is not set.
+func (r *ResourceNodepool) reservedResourcesBlock(ctx context.Context, block types.Object, diags *diag.Diagnostics) (*exoscale.ReservedResources, bool) {
+	if block.IsNull() || block.IsUnknown() {
+		return nil, false
+	}
+
+	var rr reservedResourcesModel
+	diags.Append(block.As(ctx, &rr, basetypes.ObjectAsOptions{})...)
+	if diags.HasError() {
+		return nil, false
+	}
+
+	return &exoscale.ReservedResources{
+		CPU:              rr.CPU.ValueString(),
+		EphemeralStorage: rr.EphemeralStorage.ValueString(),
+		Memory:           rr.Memory.ValueString(),
+	}, true
+}
+
+// checkCPUManagerPolicy reports an error when the plan requests the "static"
+// CPU manager policy without a CPU reservation in kube_reserved or
+// system_reserved, which the API rejects.
+func (r *ResourceNodepool) checkCPUManagerPolicy(ctx context.Context, m ResourceNodepoolModel, diags *diag.Diagnostics) {
+	if m.CPUManager.IsNull() || m.CPUManager.IsUnknown() {
+		return
+	}
+
+	var block cpuManagerModel
+	diags.Append(m.CPUManager.As(ctx, &block, basetypes.ObjectAsOptions{})...)
+	if diags.HasError() {
+		return
+	}
+
+	if block.Policy.IsNull() || block.Policy.IsUnknown() || block.Policy.ValueString() != string(exoscale.CPUManagerPolicyStatic) {
+		return
+	}
+
+	for _, attr := range []struct {
+		name string
+		obj  types.Object
+	}{
+		{"kube_reserved", m.KubeReserved},
+		{"system_reserved", m.SystemReserved},
+	} {
+		if attr.obj.IsNull() || attr.obj.IsUnknown() {
+			continue
+		}
+
+		var rr reservedResourcesModel
+		diags.Append(attr.obj.As(ctx, &rr, basetypes.ObjectAsOptions{})...)
+		if diags.HasError() {
+			return
+		}
+		if !rr.CPU.IsNull() && !rr.CPU.IsUnknown() && rr.CPU.ValueString() != "" {
+			return
+		}
+	}
+
+	diags.AddError(
+		`the "static" CPU manager policy requires a CPU reservation`,
+		"when cpu_manager.policy is \"static\", kube_reserved.cpu or system_reserved.cpu must be set to a non-empty value (e.g. \"200m\")",
+	)
+}
+
 // vpcRef decodes the "vpc" nested object from a model, nil if it is not set.
 func (r *ResourceNodepool) vpcRef(ctx context.Context, m ResourceNodepoolModel, diags *diag.Diagnostics) *exoscale.VpcRef {
 	if m.VPC.IsNull() || m.VPC.IsUnknown() {
@@ -1173,6 +1480,57 @@ func sksNodepoolVPC(ctx context.Context, ref *exoscale.VpcRef) (types.Object, di
 	obj, d := types.ObjectValueFrom(ctx, vpcAttrTypes(), vpcModel{
 		ID:        types.StringValue(ref.ID.String()),
 		SubnetIDs: subnets,
+	})
+	diags.Append(d...)
+
+	return obj, diags
+}
+
+// sksNodepoolCPUManager converts the nodepool CPU manager returned by the API
+// to a "cpu_manager" object. The API omits "policy-options" when the nodepool
+// has no options, so an explicitly configured empty set cannot be read back
+// from it: pass priorPolicyOptions (the previous state value, if any) to keep
+// it.
+func sksNodepoolCPUManager(ctx context.Context, cm *exoscale.CPUManager, priorPolicyOptions *types.Set) (types.Object, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	if cm == nil {
+		return types.ObjectNull(cpuManagerAttrTypes()), diags
+	}
+
+	policyOptions := types.SetNull(types.StringType)
+	switch {
+	case len(cm.PolicyOptions) > 0:
+		set, d := types.SetValueFrom(ctx, types.StringType, cm.PolicyOptions)
+		diags.Append(d...)
+		policyOptions = set
+	case priorPolicyOptions != nil:
+		policyOptions = *priorPolicyOptions
+	}
+
+	obj, d := types.ObjectValueFrom(ctx, cpuManagerAttrTypes(), cpuManagerModel{
+		Policy:          optionalString(string(cm.Policy)),
+		PolicyOptions:   policyOptions,
+		ReconcilePeriod: optionalString(cm.ReconcilePeriod),
+	})
+	diags.Append(d...)
+
+	return obj, diags
+}
+
+// sksNodepoolReservedResources converts the nodepool ReservedResources returned
+// by the API to a "kube_reserved" or "system_reserved" object.
+func sksNodepoolReservedResources(ctx context.Context, rr *exoscale.ReservedResources) (types.Object, diag.Diagnostics) {
+	var diags diag.Diagnostics
+
+	if rr == nil {
+		return types.ObjectNull(reservedResourcesAttrTypes()), diags
+	}
+
+	obj, d := types.ObjectValueFrom(ctx, reservedResourcesAttrTypes(), reservedResourcesModel{
+		CPU:              optionalString(rr.CPU),
+		EphemeralStorage: optionalString(rr.EphemeralStorage),
+		Memory:           optionalString(rr.Memory),
 	})
 	diags.Append(d...)
 
@@ -1280,6 +1638,90 @@ func (r *ResourceNodepool) applyNodepoolComputed(
 		model.KubeletImageGC = obj
 	}
 
+	if model.CPUManager.IsUnknown() {
+		obj, d := sksNodepoolCPUManager(ctx, nodepool.CPUManager, nil)
+		diags.Append(d...)
+		model.CPUManager = obj
+	} else if !model.CPUManager.IsNull() {
+		// The object is configured, but its nested attributes are
+		// Optional+Computed too: fill in those left unknown.
+		var block cpuManagerModel
+		diags.Append(model.CPUManager.As(ctx, &block, basetypes.ObjectAsOptions{})...)
+		if diags.HasError() {
+			return diags
+		}
+
+		if block.Policy.IsUnknown() {
+			block.Policy = types.StringNull()
+			if nodepool.CPUManager != nil {
+				block.Policy = optionalString(string(nodepool.CPUManager.Policy))
+			}
+		}
+		if block.PolicyOptions.IsUnknown() {
+			block.PolicyOptions = types.SetNull(types.StringType)
+			if nodepool.CPUManager != nil && len(nodepool.CPUManager.PolicyOptions) > 0 {
+				set, d := types.SetValueFrom(ctx, types.StringType, nodepool.CPUManager.PolicyOptions)
+				diags.Append(d...)
+				block.PolicyOptions = set
+			}
+		}
+		if block.ReconcilePeriod.IsUnknown() {
+			block.ReconcilePeriod = types.StringNull()
+			if nodepool.CPUManager != nil {
+				block.ReconcilePeriod = optionalString(nodepool.CPUManager.ReconcilePeriod)
+			}
+		}
+
+		obj, d := types.ObjectValueFrom(ctx, cpuManagerAttrTypes(), block)
+		diags.Append(d...)
+		model.CPUManager = obj
+	}
+
+	for _, target := range []struct {
+		model *types.Object
+		api   *exoscale.ReservedResources
+	}{
+		{&model.KubeReserved, nodepool.KubeReserved},
+		{&model.SystemReserved, nodepool.SystemReserved},
+	} {
+		if target.model.IsUnknown() {
+			obj, d := sksNodepoolReservedResources(ctx, target.api)
+			diags.Append(d...)
+			*target.model = obj
+		} else if !target.model.IsNull() {
+			// The object is configured, but its nested attributes are
+			// Optional+Computed too: fill in those left unknown.
+			var block reservedResourcesModel
+			diags.Append(target.model.As(ctx, &block, basetypes.ObjectAsOptions{})...)
+			if diags.HasError() {
+				return diags
+			}
+
+			if block.CPU.IsUnknown() {
+				block.CPU = types.StringNull()
+				if target.api != nil {
+					block.CPU = optionalString(target.api.CPU)
+				}
+			}
+			if block.EphemeralStorage.IsUnknown() {
+				block.EphemeralStorage = types.StringNull()
+				if target.api != nil {
+					block.EphemeralStorage = optionalString(target.api.EphemeralStorage)
+				}
+			}
+			if block.Memory.IsUnknown() {
+				block.Memory = types.StringNull()
+				if target.api != nil {
+					block.Memory = optionalString(target.api.Memory)
+				}
+			}
+
+			obj, d := types.ObjectValueFrom(ctx, reservedResourcesAttrTypes(), block)
+			diags.Append(d...)
+			*target.model = obj
+		}
+	}
+
 	return diags
 }
 
@@ -1322,6 +1764,28 @@ func (r *ResourceNodepool) applyNodepool(
 	model.InstanceType = types.StringValue(utils.InstanceTypeName(instanceType))
 	model.IPForwarding = types.BoolValue(nodepool.IPForwarding != nil && *nodepool.IPForwarding)
 
+	// The API omits "policy-options" when the nodepool has no options, so an
+	// explicitly configured empty set cannot be read back from it: keep it
+	// from the previous state (an empty set is the only value that the API
+	// both omits and the user can express, so a previous non-empty set is
+	// left to the API's response).
+	var priorPolicyOptions *types.Set
+	if nodepool.CPUManager != nil && len(nodepool.CPUManager.PolicyOptions) == 0 &&
+		!model.CPUManager.IsNull() && !model.CPUManager.IsUnknown() {
+		var prior cpuManagerModel
+		diags.Append(model.CPUManager.As(ctx, &prior, basetypes.ObjectAsOptions{})...)
+		if !diags.HasError() && !prior.PolicyOptions.IsNull() && !prior.PolicyOptions.IsUnknown() {
+			var options []string
+			diags.Append(prior.PolicyOptions.ElementsAs(ctx, &options, false)...)
+			if !diags.HasError() && len(options) == 0 {
+				priorPolicyOptions = &prior.PolicyOptions
+			}
+		}
+	}
+	cpuManager, d := sksNodepoolCPUManager(ctx, nodepool.CPUManager, priorPolicyOptions)
+	diags.Append(d...)
+	model.CPUManager = cpuManager
+
 	model.KubeletImageGC = types.ObjectNull(kubeletGCAttrTypes())
 	if nodepool.KubeletImageGC != nil {
 		obj, d := types.ObjectValueFrom(ctx, kubeletGCAttrTypes(), kubeletGCModel{
@@ -1337,6 +1801,14 @@ func (r *ResourceNodepool) applyNodepool(
 	if nodepool.KubeletMaxPods != nil {
 		model.KubeletMaxPods = types.Int64Value(*nodepool.KubeletMaxPods)
 	}
+
+	kubeReserved, d := sksNodepoolReservedResources(ctx, nodepool.KubeReserved)
+	diags.Append(d...)
+	model.KubeReserved = kubeReserved
+
+	systemReserved, d := sksNodepoolReservedResources(ctx, nodepool.SystemReserved)
+	diags.Append(d...)
+	model.SystemReserved = systemReserved
 
 	labels := types.MapNull(types.StringType)
 	if len(nodepool.Labels) > 0 {

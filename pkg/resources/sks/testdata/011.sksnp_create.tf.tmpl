@@ -35,6 +35,23 @@ resource "exoscale_sks_nodepool" "test" {
     low_threshold  = 12
   }
 
+  cpu_manager = {
+    policy           = "none"
+    policy_options   = []
+    reconcile_period = "10s"
+  }
+
+  kube_reserved = {
+    cpu               = "200m"
+    memory            = "512Mi"
+    ephemeral_storage = "1Gi"
+  }
+
+  system_reserved = {
+    cpu               = "100m"
+    ephemeral_storage = "2Gi"
+  }
+
   timeouts {
     delete = "10m"
   }

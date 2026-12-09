@@ -9,19 +9,16 @@ import (
 	"github.com/exoscale/terraform-provider-exoscale/pkg/testutils"
 )
 
-var flagAccount = flag.String("account", testutils.DefaultLocalAccount, "account name substring in exoscale.toml")
+var flagAccount = flag.String("account", "", "account name substring in exoscale.toml (defaults to "+testutils.DefaultLocalAccount+")")
 
 func TestAIModelLocal(t *testing.T) {
-	testutils.LoadLocalCreds(t, *flagAccount)
-	TestAIModel(t)
+	testutils.RunLocal(t, *flagAccount, "TestAIModel", TestAIModel)
 }
 
 func TestAIDeploymentLocal(t *testing.T) {
-	testutils.LoadLocalCreds(t, *flagAccount)
-	TestAIDeployment(t)
+	testutils.RunLocal(t, *flagAccount, "TestAIDeployment", TestAIDeployment)
 }
 
 func TestAIAPIKeyLocal(t *testing.T) {
-	testutils.LoadLocalCreds(t, *flagAccount)
-	TestAIAPIKey(t)
+	testutils.RunLocal(t, *flagAccount, "TestAIAPIKey", TestAIAPIKey)
 }
