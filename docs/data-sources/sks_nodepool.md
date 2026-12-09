@@ -32,6 +32,7 @@ Corresponding resource: [exoscale_sks_nodepool](../resources/sks_nodepool.md).
 ### Read-Only
 
 - `anti_affinity_group_ids` (Set of String) A list of [exoscale_anti_affinity_group](../resources/anti_affinity_group.md) (IDs) attached to the managed instances.
+- `cpu_manager` (Attributes) Configuration for this nodepool's [CPU manager](https://kubernetes.io/docs/tasks/administer-cluster/cpu-manager-policy/) (kubelet settings). (see [below for nested schema](#nestedatt--cpu_manager))
 - `created_at` (String) The pool creation date.
 - `deploy_target_id` (String) A deploy target ID.
 - `description` (String) A free-form text describing the pool.
@@ -41,6 +42,7 @@ Corresponding resource: [exoscale_sks_nodepool](../resources/sks_nodepool.md).
 - `instance_type` (String) The managed compute instances type (`<family>.<size>`, e.g. `standard.medium`).
 - `ip_forwarding` (Boolean) Whether the managed instances may act as routers in their VPC.
 - `ipv6` (Boolean) Whether IPv6 is enabled for the nodepool nodes.
+- `kube_reserved` (Attributes) Resources reserved for [kube components](https://kubernetes.io/docs/tasks/administer-cluster/reserve-compute-resources/). (see [below for nested schema](#nestedatt--kube_reserved))
 - `kubelet_image_gc` (Attributes) Configuration for this nodepool's kubelet image garbage collector. (see [below for nested schema](#nestedatt--kubelet_image_gc))
 - `kubelet_max_pods` (Number) The maximum number of pods per node.
 - `labels` (Map of String) A map of key/value labels.
@@ -51,6 +53,7 @@ Corresponding resource: [exoscale_sks_nodepool](../resources/sks_nodepool.md).
 - `size` (Number) The number of managed instances.
 - `state` (String) The current pool state.
 - `storage_lvm` (Boolean) Whether nodes were created with non-standard partitioning for persistent storage.
+- `system_reserved` (Attributes) Resources reserved for [system components](https://kubernetes.io/docs/tasks/administer-cluster/reserve-compute-resources/). (see [below for nested schema](#nestedatt--system_reserved))
 - `taints` (Map of String) A map of key/value Kubernetes [taints](https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/) ('<value>:<effect>").
 - `template_id` (String) The managed instances template ID.
 - `version` (String) The managed instances version.
@@ -64,6 +67,26 @@ Optional:
 - `read` (String) A string that can be [parsed as a duration](https://pkg.go.dev/time#ParseDuration) consisting of numbers and unit suffixes, such as "30s" or "2h45m". Valid time units are "s" (seconds), "m" (minutes), "h" (hours). Read operations occur during any refresh or planning operation when refresh is enabled.
 
 
+<a id="nestedatt--cpu_manager"></a>
+### Nested Schema for `cpu_manager`
+
+Read-Only:
+
+- `policy` (String) The CPU management policy used by the kubelet (`static` grants exclusive CPUs to [Guaranteed](https://kubernetes.io/docs/concepts/workloads/pods/pod-qos/) pods requesting integer CPU limits; `none` does not).
+- `policy_options` (Set of String) CPU manager policy options refining the behavior of the `static` policy (only valid with `static`).
+- `reconcile_period` (String) The CPU manager reconcile period used by the kubelet (k8s duration format, e.g. `10s`).
+
+
+<a id="nestedatt--kube_reserved"></a>
+### Nested Schema for `kube_reserved`
+
+Read-Only:
+
+- `cpu` (String) The CPU reservation, e.g. `200m`.
+- `ephemeral_storage` (String) The ephemeral storage reservation, e.g. `1Gi`.
+- `memory` (String) The memory reservation, e.g. `512Mi`.
+
+
 <a id="nestedatt--kubelet_image_gc"></a>
 ### Nested Schema for `kubelet_image_gc`
 
@@ -72,6 +95,16 @@ Read-Only:
 - `high_threshold` (Number) The percent of disk usage after which image garbage collection is always run
 - `low_threshold` (Number) The percent of disk usage before which image garbage collection is never run
 - `min_age` (String) The minimum age for an unused image before it is garbage collected (k8s duration format, eg. 1h)
+
+
+<a id="nestedatt--system_reserved"></a>
+### Nested Schema for `system_reserved`
+
+Read-Only:
+
+- `cpu` (String) The CPU reservation, e.g. `200m`.
+- `ephemeral_storage` (String) The ephemeral storage reservation, e.g. `1Gi`.
+- `memory` (String) The memory reservation, e.g. `512Mi`.
 
 
 <a id="nestedatt--vpc"></a>

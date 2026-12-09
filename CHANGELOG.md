@@ -10,6 +10,11 @@ IMPROVEMENTS:
 BREAKING CHANGES:
 
 - `exoscale_sks_cluster` and `exoscale_sks_cluster_list` data sources: the `addons` attribute is removed, as it was from the resource. Use `exoscale_ccm`, `exoscale_csi`, `metrics_server` and `enable_karpenter` instead, check the [migration guide](docs/guides/migration-of-sks-cluster-datasources-from-v0_79_x-to-v0_80_x.md). #676
+FEATURES:
+- `exoscale_sks_nodepool` resource and data sources: new `cpu_manager` block (`policy`, `policy_options`, `reconcile_period`) to configure the kubelet CPU manager policy, and new `kube_reserved` and `system_reserved` blocks (`cpu`, `memory`, `ephemeral_storage`) to reserve resources for kube and system components. Removing a block clears the corresponding settings on the nodepool.
+
+DEPENDENCIES:
+- Upgrade `github.com/exoscale/egoscale/v3` to v3.1.66.
 
 ## 0.79.1
 
