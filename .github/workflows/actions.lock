@@ -36,6 +36,11 @@ dependencies:
         commit: 'sha1-b7ad1dad31e06c5925ef5d2fc7ad053ef454303e'
         owner_id: 44036562
         repo_id: 192624594
+    'actions/setup-go@v7.1.0':
+        ref: 'v7.1.0'
+        commit: 'sha1-d8cbb8045d7f43706b9177cceb36c1f91a6644d5'
+        owner_id: 44036562
+        repo_id: 192624594
     'crazy-max/ghaction-import-gpg@v7.0.0':
         ref: 'v7.0.0'
         commit: 'sha1-2dc316deee8e90f13e1a351ab510b4d5bc0c82cd'
@@ -48,12 +53,12 @@ dependencies:
         repo_id: 287743349
     'exoscale/go-mk-release-action@main':
         ref: 'main'
-        commit: 'sha1-46327c66700dc9728b24bfd5bbcf3797856369e3'
+        commit: 'sha1-179a9dc1a6ab69ed7306acbdc80b93b96e4061d2'
         owner_id: 2023286
         repo_id: 1470293550
         uses:
             - 'actions/cache@v6.1.0'
-            - 'actions/setup-go@v7.0.0'
+            - 'actions/setup-go@v7.1.0'
             - 'docker/login-action@v4.8.0'
     'hashicorp/setup-terraform@v4.0.1':
         ref: 'v4.0.1'
