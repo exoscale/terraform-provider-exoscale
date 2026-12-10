@@ -9,14 +9,12 @@ import (
 	"github.com/exoscale/terraform-provider-exoscale/pkg/testutils"
 )
 
-var flagAccount = flag.String("account", testutils.DefaultLocalAccount, "account name substring in exoscale.toml")
+var flagAccount = flag.String("account", "", "account name substring in exoscale.toml (defaults to "+testutils.DefaultLocalAccount+")")
 
 func TestSecurityGroupLocal(t *testing.T) {
-	testutils.LoadLocalCreds(t, *flagAccount)
-	TestSecurityGroup(t)
+	testutils.RunLocal(t, *flagAccount, "TestSecurityGroup", TestSecurityGroup)
 }
 
 func TestSecurityGroupRulePortlessLocal(t *testing.T) {
-	testutils.LoadLocalCreds(t, *flagAccount)
-	Test_SecurityGroupRule_Portless(t)
+	testutils.RunLocal(t, *flagAccount, "TestSecurityGroupRulePortless", TestSecurityGroupRulePortless)
 }

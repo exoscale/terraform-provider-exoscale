@@ -90,7 +90,12 @@ func APIClientV3() (*v3.Client, error) {
 		os.Getenv("EXOSCALE_API_SECRET"),
 	)
 
-	client, err := v3.NewClient(creds)
+	var opts []v3.ClientOpt
+	if ep := os.Getenv("EXOSCALE_API_ENDPOINT"); ep != "" {
+		opts = append(opts, v3.ClientOptWithEndpoint(v3.Endpoint(ep)))
+	}
+
+	client, err := v3.NewClient(creds, opts...)
 
 	if err != nil {
 		return nil, err

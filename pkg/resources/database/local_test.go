@@ -9,14 +9,13 @@ import (
 	"github.com/exoscale/terraform-provider-exoscale/pkg/testutils"
 )
 
-var flagAccount = flag.String("account", testutils.DefaultLocalAccount, "account name substring in exoscale.toml")
+var flagAccount = flag.String("account", "", "account name substring in exoscale.toml (defaults to "+testutils.DefaultLocalAccount+")")
 
 // TestDatabaseLocal mirrors TestDatabase but pulls credentials from
 // ~/.config/exoscale/exoscale.toml via the -account flag. Run with:
 //
-//	TF_ACC=1 go test -tags=local_integration -run TestDatabaseLocal \
-//	  -account=<name> -timeout 60m ./pkg/resources/database/
+//	go test -tags=local_integration -run TestDatabaseLocal \
+//	  -timeout 60m ./pkg/resources/database/ -account=<name>
 func TestDatabaseLocal(t *testing.T) {
-	testutils.LoadLocalCreds(t, *flagAccount)
-	TestDatabase(t)
+	testutils.RunLocal(t, *flagAccount, "TestDatabase", TestDatabase)
 }
