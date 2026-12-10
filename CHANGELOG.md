@@ -10,7 +10,7 @@ FEATURES:
 
 IMPROVEMENTS:
 
-- KMS External Key Store (XKS) is no longer beta: `exoscale_kms_key_store` resource and data source, and the `xks` attribute of `exoscale_kms_key`.
+- KMS External Key Store is now generally available: the `exoscale_kms_key_store` resource and data source, and the `xks` attribute of `exoscale_kms_key`, are no longer in beta.
 
 BUG FIXES:
 
