@@ -100,7 +100,7 @@ var ResourceOpensearchSchema = schema.SingleNestedAttribute{
 			},
 		},
 		"version": schema.StringAttribute{
-			MarkdownDescription: "❗ OpenSearch major version (`exo dbaas type show opensearch` for reference)",
+			MarkdownDescription: "❗ OpenSearch version (`exo dbaas type show opensearch` for list of available versions)",
 			Optional:            true,
 			Computed:            true,
 			PlanModifiers: []planmodifier.String{
