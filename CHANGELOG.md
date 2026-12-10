@@ -5,6 +5,10 @@
 IMPROVEMENTS:
 
 - docs: clearify dbaas opensearch version attribute (#681)
+BREAKING CHANGES:
+
+- `exoscale_sks_cluster` and `exoscale_sks_cluster_list` data sources: the `addons` attribute is removed, as it was from the resource. Use `exoscale_ccm`, `exoscale_csi`, `metrics_server` and `enable_karpenter` instead, check the [migration guide](docs/guides/migration-of-sks-cluster-datasources-from-v0_79_x-to-v0_80_x.md). #676
+
 
 ## 0.79.1
 

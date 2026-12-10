@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	exoscale "github.com/exoscale/egoscale/v3"
@@ -427,7 +428,7 @@ func (r *ResourceCluster) ImportState(ctx context.Context, req resource.ImportSt
 	}
 
 	zone := idParts[1]
-	if !in(config.Zones, zone) {
+	if !slices.Contains(config.Zones, zone) {
 		resp.Diagnostics.AddError("invalid value", "zone must be a valid exoscale zone")
 		return
 	}
@@ -692,10 +693,10 @@ func (r *ResourceCluster) Read(ctx context.Context, req resource.ReadRequest, re
 	state.Name = types.StringValue(sksCluster.Name)
 
 	addons := sksCluster.Addons
-	state.ExoscaleCCM = types.BoolValue(in(addons, sksClusterAddonExoscaleCCM))
-	state.MetricsServer = types.BoolValue(in(addons, sksClusterAddonMS))
-	state.ExoscaleCSI = types.BoolValue(in(addons, sksClusterAddonExoscaleCSI))
-	state.EnableKarpenter = types.BoolValue(in(addons, sksClusterAddonKarpenter))
+	state.ExoscaleCCM = types.BoolValue(slices.Contains(addons, sksClusterAddonExoscaleCCM))
+	state.MetricsServer = types.BoolValue(slices.Contains(addons, sksClusterAddonMS))
+	state.ExoscaleCSI = types.BoolValue(slices.Contains(addons, sksClusterAddonExoscaleCSI))
+	state.EnableKarpenter = types.BoolValue(slices.Contains(addons, sksClusterAddonKarpenter))
 
 	state.AggregationLayerCA = types.StringValue(certificates.AggregationCA)
 	state.ControlPlaneCA = types.StringValue(certificates.ControlPlaneCA)
@@ -708,7 +709,7 @@ func (r *ResourceCluster) Read(ctx context.Context, req resource.ReadRequest, re
 		state.AllowedNetworks = allowedNetworks
 	}
 
-	state.AutoUpgrade = types.BoolValue(defaultBool(sksCluster.AutoUpgrade, false))
+	state.AutoUpgrade = types.BoolValue(utils.DefaultBool(sksCluster.AutoUpgrade, false))
 	state.CNI = types.StringValue(string(sksCluster.Cni))
 	state.CreatedAt = types.StringValue(sksCluster.CreatedAT.String())
 
@@ -719,11 +720,11 @@ func (r *ResourceCluster) Read(ctx context.Context, req resource.ReadRequest, re
 	}
 	state.DefaultSecurityGroupID = types.StringValue(defaultSGID)
 
-	state.Description = optionalString(sksCluster.Description)
+	state.Description = utils.OptionalString(sksCluster.Description)
 	state.Endpoint = types.StringValue(sksCluster.Endpoint)
 	state.ServiceLevel = types.StringValue(string(sksCluster.Level))
 	state.State = types.StringValue(string(sksCluster.State))
-	state.EnableKubeProxy = types.BoolValue(defaultBool(sksCluster.EnableKubeProxy, true))
+	state.EnableKubeProxy = types.BoolValue(utils.DefaultBool(sksCluster.EnableKubeProxy, true))
 
 	labels := types.MapNull(types.StringType)
 	if len(sksCluster.Labels) > 0 {
@@ -1107,7 +1108,7 @@ func (r *ResourceCluster) setUnknownAttributes(ctx context.Context, client *exos
 		plan.KubeletCA = types.StringValue(certificates.KubeletCA)
 	}
 	if plan.AutoUpgrade.IsUnknown() {
-		plan.AutoUpgrade = types.BoolValue(defaultBool(sksCluster.AutoUpgrade, false))
+		plan.AutoUpgrade = types.BoolValue(utils.DefaultBool(sksCluster.AutoUpgrade, false))
 	}
 	if plan.CNI.IsUnknown() {
 		plan.CNI = types.StringValue(string(sksCluster.Cni))
@@ -1123,22 +1124,22 @@ func (r *ResourceCluster) setUnknownAttributes(ctx context.Context, client *exos
 		plan.DefaultSecurityGroupID = types.StringValue(defaultSGID)
 	}
 	if plan.EnableKubeProxy.IsUnknown() {
-		plan.EnableKubeProxy = types.BoolValue(defaultBool(sksCluster.EnableKubeProxy, true))
+		plan.EnableKubeProxy = types.BoolValue(utils.DefaultBool(sksCluster.EnableKubeProxy, true))
 	}
 	if plan.EnableKarpenter.IsUnknown() {
-		plan.EnableKarpenter = types.BoolValue(in(sksCluster.Addons, sksClusterAddonKarpenter))
+		plan.EnableKarpenter = types.BoolValue(slices.Contains(sksCluster.Addons, sksClusterAddonKarpenter))
 	}
 	if plan.Endpoint.IsUnknown() {
 		plan.Endpoint = types.StringValue(sksCluster.Endpoint)
 	}
 	if plan.ExoscaleCCM.IsUnknown() {
-		plan.ExoscaleCCM = types.BoolValue(in(sksCluster.Addons, sksClusterAddonExoscaleCCM))
+		plan.ExoscaleCCM = types.BoolValue(slices.Contains(sksCluster.Addons, sksClusterAddonExoscaleCCM))
 	}
 	if plan.ExoscaleCSI.IsUnknown() {
-		plan.ExoscaleCSI = types.BoolValue(in(sksCluster.Addons, sksClusterAddonExoscaleCSI))
+		plan.ExoscaleCSI = types.BoolValue(slices.Contains(sksCluster.Addons, sksClusterAddonExoscaleCSI))
 	}
 	if plan.MetricsServer.IsUnknown() {
-		plan.MetricsServer = types.BoolValue(in(sksCluster.Addons, sksClusterAddonMS))
+		plan.MetricsServer = types.BoolValue(slices.Contains(sksCluster.Addons, sksClusterAddonMS))
 	}
 	if plan.FeatureGates.IsUnknown() {
 		featureGates, d := types.SetValueFrom(ctx, types.StringType, sliceOrEmpty(sksCluster.FeatureGates))

@@ -55,14 +55,6 @@ func isDNSName(v string) error {
 	return nil
 }
 
-func defaultBool(v *bool, def bool) bool {
-	if v != nil {
-		return *v
-	}
-
-	return def
-}
-
 // sksTestdata is the data model injected into the testdata templates.
 type sksTestdata struct {
 	Zone    string
@@ -118,7 +110,7 @@ func TestAccResourceSKSCluster(t *testing.T) {
 						a := assert.New(t)
 
 						a.Equal([]string{sksClusterAddonExoscaleCCM}, sksCluster.Addons)
-						a.True(defaultBool(sksCluster.AutoUpgrade, false))
+						a.True(utils.DefaultBool(sksCluster.AutoUpgrade, false))
 						a.Equal(defaultSKSClusterCNI, string(sksCluster.Cni))
 						a.Equal("description-test", sksCluster.Description)
 						a.Equal("acctest", sksCluster.Labels["test"])

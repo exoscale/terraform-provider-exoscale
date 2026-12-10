@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	exoscale "github.com/exoscale/egoscale/v3"
@@ -376,7 +377,7 @@ func (r *ResourceNodepool) ImportState(ctx context.Context, req resource.ImportS
 	}
 
 	zone := idParts[1]
-	if !in(config.Zones, zone) {
+	if !slices.Contains(config.Zones, zone) {
 		resp.Diagnostics.AddError("invalid value", "zone must be a valid exoscale zone")
 		return
 	}
@@ -1202,7 +1203,7 @@ func setContainsString(ctx context.Context, s types.Set, v string) (bool, diag.D
 	var values []string
 	diags.Append(s.ElementsAs(ctx, &values, false)...)
 
-	return in(values, v), diags
+	return slices.Contains(values, v), diags
 }
 
 func (r *ResourceNodepool) applyNodepoolComputed(
@@ -1240,7 +1241,7 @@ func (r *ResourceNodepool) applyNodepoolComputed(
 		model.KubeletImageGC = types.ObjectNull(kubeletGCAttrTypes())
 		if nodepool.KubeletImageGC != nil {
 			obj, d := types.ObjectValueFrom(ctx, kubeletGCAttrTypes(), kubeletGCModel{
-				MinAge:        optionalString(nodepool.KubeletImageGC.MinAge),
+				MinAge:        utils.OptionalString(nodepool.KubeletImageGC.MinAge),
 				HighThreshold: types.Int64Value(nodepool.KubeletImageGC.HighThreshold),
 				LowThreshold:  types.Int64Value(nodepool.KubeletImageGC.LowThreshold),
 			})
@@ -1259,7 +1260,7 @@ func (r *ResourceNodepool) applyNodepoolComputed(
 		if block.MinAge.IsUnknown() {
 			block.MinAge = types.StringNull()
 			if nodepool.KubeletImageGC != nil {
-				block.MinAge = optionalString(nodepool.KubeletImageGC.MinAge)
+				block.MinAge = utils.OptionalString(nodepool.KubeletImageGC.MinAge)
 			}
 		}
 		if block.HighThreshold.IsUnknown() {
@@ -1303,14 +1304,14 @@ func (r *ResourceNodepool) applyNodepool(
 	}
 
 	if nodepool.Addons != nil {
-		model.StorageLVM = types.BoolValue(in(nodepool.Addons, sksNodepoolAddonStorageLVM))
+		model.StorageLVM = types.BoolValue(slices.Contains(nodepool.Addons, sksNodepoolAddonStorageLVM))
 	}
 
 	if nodepool.DeployTarget != nil {
 		model.DeployTargetID = types.StringValue(nodepool.DeployTarget.ID.String())
 	}
 
-	model.Description = optionalString(nodepool.Description)
+	model.Description = utils.OptionalString(nodepool.Description)
 	model.DiskSize = types.Int64Value(nodepool.DiskSize)
 	model.InstancePrefix = types.StringValue(nodepool.InstancePrefix)
 
@@ -1325,7 +1326,7 @@ func (r *ResourceNodepool) applyNodepool(
 	model.KubeletImageGC = types.ObjectNull(kubeletGCAttrTypes())
 	if nodepool.KubeletImageGC != nil {
 		obj, d := types.ObjectValueFrom(ctx, kubeletGCAttrTypes(), kubeletGCModel{
-			MinAge:        optionalString(nodepool.KubeletImageGC.MinAge),
+			MinAge:        utils.OptionalString(nodepool.KubeletImageGC.MinAge),
 			HighThreshold: types.Int64Value(nodepool.KubeletImageGC.HighThreshold),
 			LowThreshold:  types.Int64Value(nodepool.KubeletImageGC.LowThreshold),
 		})
@@ -1348,7 +1349,7 @@ func (r *ResourceNodepool) applyNodepool(
 
 	model.Name = types.StringValue(nodepool.Name)
 	model.NvidiaDraDriver = types.BoolValue(nodepool.NvidiaDraDriver != nil && *nodepool.NvidiaDraDriver)
-	model.NvidiaMigProfile = optionalString(sksNodepoolMIGProfile(nodepool.NvidiaMigProfiles))
+	model.NvidiaMigProfile = utils.OptionalString(sksNodepoolMIGProfile(nodepool.NvidiaMigProfiles))
 
 	model.PrivateNetworkIDs = types.SetNull(types.StringType)
 	if len(nodepool.PrivateNetworks) > 0 {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/md5" //nolint:gosec // used only to derive a stable synthetic data source ID, not for security purposes
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -46,18 +47,21 @@ type DataSourceClusterListItemModel struct {
 	ID   types.String `tfsdk:"id"`
 	Name types.String `tfsdk:"name"`
 
-	Addons                 types.Set    `tfsdk:"addons"`
 	AllowedNetworks        types.Set    `tfsdk:"allowed_networks"`
 	AutoUpgrade            types.Bool   `tfsdk:"auto_upgrade"`
 	CNI                    types.String `tfsdk:"cni"`
 	CreatedAt              types.String `tfsdk:"created_at"`
 	DefaultSecurityGroupID types.String `tfsdk:"default_security_group_id"`
 	Description            types.String `tfsdk:"description"`
+	EnableKarpenter        types.Bool   `tfsdk:"enable_karpenter"`
 	EnableKubeProxy        types.Bool   `tfsdk:"enable_kube_proxy"`
 	Endpoint               types.String `tfsdk:"endpoint"`
+	ExoscaleCCM            types.Bool   `tfsdk:"exoscale_ccm"`
+	ExoscaleCSI            types.Bool   `tfsdk:"exoscale_csi"`
 	FeatureGates           types.Set    `tfsdk:"feature_gates"`
 	KarpenterFeatureGates  types.Set    `tfsdk:"karpenter_feature_gates"`
 	Labels                 types.Map    `tfsdk:"labels"`
+	MetricsServer          types.Bool   `tfsdk:"metrics_server"`
 	Nodepools              types.Set    `tfsdk:"nodepools"`
 	ServiceLevel           types.String `tfsdk:"service_level"`
 	State                  types.String `tfsdk:"state"`
@@ -102,12 +106,6 @@ func (d *DataSourceClusterList) Schema(ctx context.Context, req datasource.Schem
 							MarkdownDescription: "The SKS cluster name.",
 							Computed:            true,
 						},
-						"addons": schema.SetAttribute{
-							Description:         "The list of enabled add-ons.",
-							MarkdownDescription: "The list of enabled add-ons.",
-							ElementType:         types.StringType,
-							Computed:            true,
-						},
 						"allowed_networks": schema.SetAttribute{
 							Description:         "The IP allowlist of the cluster: the list of CIDR blocks allowed to access the Kubernetes API server endpoint.",
 							MarkdownDescription: "The IP allowlist of the cluster: the list of CIDR blocks allowed to access the Kubernetes API server endpoint.",
@@ -144,9 +142,24 @@ func (d *DataSourceClusterList) Schema(ctx context.Context, req datasource.Schem
 							MarkdownDescription: "Indicates whether the Kubernetes network proxy is deployed.",
 							Computed:            true,
 						},
+						"enable_karpenter": schema.BoolAttribute{
+							Description:         "Indicates whether Karpenter is deployed for cluster autoscaling.",
+							MarkdownDescription: "Indicates whether Karpenter is deployed for cluster autoscaling.",
+							Computed:            true,
+						},
 						"endpoint": schema.StringAttribute{
 							Description:         "The cluster API endpoint.",
 							MarkdownDescription: "The cluster API endpoint.",
+							Computed:            true,
+						},
+						"exoscale_ccm": schema.BoolAttribute{
+							Description:         "Indicates whether the Exoscale Cloud Controller Manager is deployed in the control plane.",
+							MarkdownDescription: "Indicates whether the Exoscale [Cloud Controller Manager](https://github.com/exoscale/exoscale-cloud-controller-manager/) is deployed in the control plane.",
+							Computed:            true,
+						},
+						"exoscale_csi": schema.BoolAttribute{
+							Description:         "Indicates whether the Exoscale Container Storage Interface is deployed on worker nodes.",
+							MarkdownDescription: "Indicates whether the Exoscale [Container Storage Interface](https://github.com/exoscale/exoscale-csi-driver/) is deployed on worker nodes.",
 							Computed:            true,
 						},
 						"feature_gates": schema.SetAttribute{
@@ -165,6 +178,11 @@ func (d *DataSourceClusterList) Schema(ctx context.Context, req datasource.Schem
 							Description:         "A map of key/value labels.",
 							MarkdownDescription: "A map of key/value labels.",
 							ElementType:         types.StringType,
+							Computed:            true,
+						},
+						"metrics_server": schema.BoolAttribute{
+							Description:         "Indicates whether the Kubernetes Metrics Server is deployed in the control plane.",
+							MarkdownDescription: "Indicates whether the [Kubernetes Metrics Server](https://github.com/kubernetes-sigs/metrics-server/) is deployed in the control plane.",
 							Computed:            true,
 						},
 						"nodepools": schema.SetAttribute{
@@ -274,9 +292,10 @@ func (d *DataSourceClusterList) Read(ctx context.Context, req datasource.ReadReq
 			item.DefaultSecurityGroupID = types.StringValue(cluster.DefaultSecurityGroupID.String())
 		}
 
-		addons, dg := types.SetValueFrom(ctx, types.StringType, sliceOrEmpty(cluster.Addons))
-		resp.Diagnostics.Append(dg...)
-		item.Addons = addons
+		item.ExoscaleCCM = types.BoolValue(slices.Contains(cluster.Addons, sksClusterAddonExoscaleCCM))
+		item.ExoscaleCSI = types.BoolValue(slices.Contains(cluster.Addons, sksClusterAddonExoscaleCSI))
+		item.MetricsServer = types.BoolValue(slices.Contains(cluster.Addons, sksClusterAddonMS))
+		item.EnableKarpenter = types.BoolValue(slices.Contains(cluster.Addons, sksClusterAddonKarpenter))
 
 		item.AllowedNetworks = types.SetNull(types.StringType)
 		if cluster.AllowedNetworks != nil {

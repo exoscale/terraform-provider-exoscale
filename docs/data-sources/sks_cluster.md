@@ -30,18 +30,21 @@ Corresponding resource: [exoscale_sks_cluster](../resources/sks_cluster.md).
 
 ### Read-Only
 
-- `addons` (Set of String) The list of enabled add-ons.
 - `allowed_networks` (Set of String) The IP allowlist of the cluster: the list of CIDR blocks allowed to access the Kubernetes API server endpoint.
 - `auto_upgrade` (Boolean) Enable automatic upgrading of the control plane version.
 - `cni` (String) The CNI plugin that is to be used.
 - `created_at` (String) The cluster creation date.
 - `default_security_group_id` (String) The ID of the cluster's ad-hoc default security group.
 - `description` (String) A free-form text describing the cluster.
+- `enable_karpenter` (Boolean) Indicates whether Karpenter is deployed for cluster autoscaling.
 - `enable_kube_proxy` (Boolean) Indicates whether the Kubernetes network proxy is deployed.
 - `endpoint` (String) The cluster API endpoint.
+- `exoscale_ccm` (Boolean) Indicates whether the Exoscale [Cloud Controller Manager](https://github.com/exoscale/exoscale-cloud-controller-manager/) is deployed in the control plane.
+- `exoscale_csi` (Boolean) Indicates whether the Exoscale [Container Storage Interface](https://github.com/exoscale/exoscale-csi-driver/) is deployed on worker nodes.
 - `feature_gates` (Set of String) Feature gates options for the cluster.
 - `karpenter_feature_gates` (Set of String) A list of Karpenter controller feature gates to enable for the Karpenter controller binary.
 - `labels` (Map of String) A map of key/value labels.
+- `metrics_server` (Boolean) Indicates whether the [Kubernetes Metrics Server](https://github.com/kubernetes-sigs/metrics-server/) is deployed in the control plane.
 - `nodepools` (Set of String) The list of [exoscale_sks_nodepool](./sks_nodepool.md) (IDs) attached to the cluster.
 - `service_level` (String) The service level of the control plane.
 - `state` (String) The cluster state.
