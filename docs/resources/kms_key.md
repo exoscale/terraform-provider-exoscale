@@ -39,7 +39,7 @@ resource "exoscale_kms_key" "my_signing_key" {
 }
 ```
 
-A key backed by an [External Key Store](./kms_key_store.md) (beta) only supports `usage = "encrypt-decrypt"`,
+A key backed by an [External Key Store](./kms_key_store.md) only supports `usage = "encrypt-decrypt"`,
 `key_spec = "AES_256"` and single-zone keys. The key store must be connected:
 
 ```terraform
@@ -72,7 +72,7 @@ directory for complete configuration examples.
 - `multi_zone` (Boolean) ❗ Whether the key is replicated across multiple zones.
 - `timeouts` (Block, Optional) (see [below for nested schema](#nestedblock--timeouts))
 - `usage` (String) ❗ The key usage purpose: `encrypt-decrypt` or `sign-verify` (default: `encrypt-decrypt`).
-- `xks` (Attributes) ❗ [BETA] Back the key with a key held in an External Key Store. Only `usage = "encrypt-decrypt"`, `key_spec = "AES_256"` and single-zone keys are supported. (see [below for nested schema](#nestedatt--xks))
+- `xks` (Attributes) ❗ Back the key with a key held in an External Key Store. Only `usage = "encrypt-decrypt"`, `key_spec = "AES_256"` and single-zone keys are supported. (see [below for nested schema](#nestedatt--xks))
 
 ### Read-Only
 

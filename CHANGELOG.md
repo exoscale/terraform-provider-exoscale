@@ -30,6 +30,10 @@ BREAKING CHANGES:
 - `exoscale_security_group_rule`: `start_port`, `end_port`, `icmp_type` and `icmp_code` are rejected at plan with the `AH`, `ESP`, `GRE`, `IPIP` and `ALL` protocols, as the API does. They used to be silently not sent but kept in state: remove them from the configuration, check the [migration guide](docs/guides/migration-of-security-group-rule-from-v0_78_x-to-v0_79_x.md). #674
 - `exoscale_security_group_rule`: `start_port` and `end_port` are rejected at plan with the `ICMP` and `ICMPv6` protocols, `icmp_type` and `icmp_code` with the `TCP` (the default) and `UDP` protocols: remove them from the configuration, check the [migration guide](docs/guides/migration-of-security-group-rule-from-v0_78_x-to-v0_79_x.md). #674
 
+IMPROVEMENTS:
+
+- KMS External Key Store is now generally available: the `exoscale_kms_key_store` resource and data source, and the `xks` attribute of `exoscale_kms_key`, are no longer in beta.
+
 BUG FIXES:
 
 - `exoscale_security_group`: state written by 0.69.0 and 0.69.1 no longer fails to load with "Unable to Upgrade Resource State". (#670)

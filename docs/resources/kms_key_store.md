@@ -2,14 +2,12 @@
 page_title: "exoscale_kms_key_store Resource - terraform-provider-exoscale"
 subcategory: ""
 description: |-
-  [BETA] Manage Exoscale KMS External Key Stores.
+  Manage Exoscale KMS External Key Stores.
 ---
 
 # exoscale_kms_key_store (Resource)
 
 Manage Exoscale [KMS](https://community.exoscale.com/product/security/kms/) External Key Stores.
-
--> External Key Store is in beta and may change.
 
 An External Key Store connects Exoscale KMS to an XKS proxy that you operate, so that the key material of
 [exoscale_kms_key](./kms_key.md) resources can be held in your own key manager. See
