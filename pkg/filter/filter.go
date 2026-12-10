@@ -30,7 +30,7 @@ func createMatchStringFunc(expected string) (matchStringFunc, error) {
 
 type FilterFunc = func(map[string]any) bool
 
-// NewEqualityFilter returns a filter matching the attribute argIdentifier against expected.
+// NewEqualityFilter returns a filter matching the attribute argIdentifier against expected
 func NewEqualityFilter[T comparable](argIdentifier string, expected T) FilterFunc {
 	return func(data map[string]any) bool {
 		attr, ok := data[argIdentifier]
@@ -76,7 +76,7 @@ func createStringFilterFunc(filterAttribute string, match matchStringFunc) Filte
 }
 
 // NewMapFilter returns a filter matching the map[string]string attribute argIdentifier:
-// keys are matched exactly, while values may be matched as a regex if they begin and end with "/".
+// keys are matched exactly, while values may be matched as a regex if they begin and end with "/"
 func NewMapFilter(ctx context.Context, argIdentifier string, expected map[string]string) (FilterFunc, error) {
 	filters := make(map[string]matchStringFunc)
 	for k, v := range expected {
@@ -112,8 +112,8 @@ func NewMapFilter(ctx context.Context, argIdentifier string, expected map[string
 	}, nil
 }
 
-// NewStringFilter returns a filter matching the string attribute argIdentifier against expected.
-// If expected begins and ends with a "/" it is matched as a regex.
+// NewStringFilter returns a filter matching the string attribute argIdentifier against expected
+// If expected begins and ends with a "/" it is matched as a regex
 func NewStringFilter(argIdentifier, expected string) (FilterFunc, error) {
 	matchFn, err := createMatchStringFunc(expected)
 	if err != nil {

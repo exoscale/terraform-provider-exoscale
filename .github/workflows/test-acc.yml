@@ -8,14 +8,11 @@ on:
         required: false
         type: string
         default: ''
+  # No paths filter: goaffected decides which packages a PR affects, and skips
+  # the tests when there are none.
   pull_request:
     branches:
       - master
-    paths:
-      - 'go.mod'
-      - 'go.sum'
-      - '**.go'
-      - '.github/workflows/test-acc.yml'
   push:
     branches:
       - master
@@ -23,6 +20,7 @@ on:
       - 'go.mod'
       - 'go.sum'
       - '**.go'
+      - 'pkg/**/testdata/**'
       - '.github/workflows/test-acc.yml'
 
 # Prevent parallel execution of acc tests
@@ -35,6 +33,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
+        with:
+          # goaffected needs the history to find the merge-base with the target branch, but
+          # only commits and file lists: blob:none skips old file contents.
+          fetch-depth: 0
+          filter: blob:none
       - run: make go.mk
       - name: Set up Go
         uses: actions/setup-go@v7.0.0
@@ -43,14 +46,52 @@ jobs:
           cache: true
           cache-dependency-path: 'go.sum'
       - run: make pre-check
-      - name: Run acceptance tests
-        run: |
-          if [ -n "${EXTRA_ARGS}" ]; then
-            make test-acc EXTRA_ARGS="${EXTRA_ARGS}"
-          else
-            make test-acc
-          fi
+
+      - name: Install goaffected
+        if: github.event_name == 'pull_request'
         env:
+          GOAFFECTED_VERSION: main # pin a tag or commit SHA once one exists
+        run: go install "github.com/quentinalbertone/goaffected@${GOAFFECTED_VERSION}"
+
+      # Only on PRs: pushes to master and manual runs skip this step and run
+      # every package.
+      - name: Select affected packages
+        id: affected
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: origin/${{ github.base_ref }}
+        # If goaffected fails (broken .goaffected.yaml, go list error...), run
+        # every package (empty GO_TEST_PKGS) and report it as an error.
+        # goaffected is still being tried out on this repository: until we
+        # trust it, a failure must not leave a PR untested. This fallback
+        # will change once the trial is over.
+        run: |
+          if ! pkgs=$(goaffected -v -base "$BASE"); then
+            echo "::error title=goaffected failed::Running every acceptance test instead of only the affected ones. goaffected is still being tried out on this repository; its error is in this step's log."
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          elif [ -z "$pkgs" ]; then
+            echo "No package affected: skipping acceptance tests"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            printf 'Affected packages:\n%s\n' "$pkgs"
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+            echo "pkgs=$(echo $pkgs)" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Run acceptance tests
+        if: steps.affected.outputs.skip != 'true'
+        run: |
+          args=()
+          if [ -n "${EXTRA_ARGS}" ]; then
+            args+=(EXTRA_ARGS="${EXTRA_ARGS}")
+          fi
+          # Empty: the Makefile's default, every package with tests.
+          if [ -n "${PKGS}" ]; then
+            args+=(GO_TEST_PKGS="${PKGS}")
+          fi
+          make test-acc "${args[@]}"
+        env:
+          PKGS: ${{ steps.affected.outputs.pkgs }}
           EXOSCALE_API_KEY: ${{ secrets.EXOSCALE_API_KEY }}
           EXOSCALE_API_SECRET: ${{ secrets.EXOSCALE_API_SECRET }}
           EXTRA_ARGS: ${{ inputs.test_run_pattern != '' && format('-parallel=3 -count=1 -failfast -run={0}', inputs.test_run_pattern) || '' }}

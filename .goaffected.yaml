@@ -1,0 +1,24 @@
+# goaffected config for github.com/exoscale/terraform-provider-exoscale.
+# Used by .github/workflows/test-acc.yml to run only the affected acceptance tests:
+#   goaffected -base origin/master
+#
+
+# Every resource's acceptance tests (package xxx_test) import pkg/testutils,
+# which imports pkg/provider, which imports every resource. With the default
+# (transitive), changing one resource re-tests all of them. With direct, tests
+# are re-run only when they import the changed package itself.
+# A change in pkg/testutils itself still re-tests every resource.
+test_imports: direct
+
+triggers:
+  # Dependency bump: Without this trigger, go.mod and
+  # go.sum belong to the root package (main.go is at the root), nothing imports
+  # main, and vendor/ is ignored: a bump of egoscale or the plugin framework
+  # would only test the root package.
+  - files: [go.mod, go.sum, vendor/]
+    test: all
+
+  # Re-test everything when the acceptance-test workflow changes; other
+  # workflows (unit tests, docs, release) don't run acceptance tests.
+  # - files: [.github/workflows/test-acc.yml]
+  #   test: all
