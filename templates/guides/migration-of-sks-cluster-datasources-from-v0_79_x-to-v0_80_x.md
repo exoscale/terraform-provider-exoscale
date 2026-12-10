@@ -1,16 +1,16 @@
 ---
 page_title: sks cluster data sources migration guide
 description: |-
-    migrating exoscale_sks_cluster and exoscale_sks_cluster_list data sources from provider version ~> 0.78.x to ~> 0.79.x
+    migrating exoscale_sks_cluster and exoscale_sks_cluster_list data sources from provider version ~> 0.79.x to ~> 0.80.x
 ---
 
-# Migrating SKS Cluster Data Sources from v0.78.x to v0.79.x
+# Migrating SKS Cluster Data Sources from v0.79.x to v0.80.x
 
-This guide covers the migration of the `exoscale_sks_cluster` and `exoscale_sks_cluster_list` data sources from provider version ~> 0.78.x to ~> 0.79.x.
+This guide covers the migration of the `exoscale_sks_cluster` and `exoscale_sks_cluster_list` data sources from provider version ~> 0.79.x to ~> 0.80.x.
 
 ## Overview
 
-The `addons` attribute was removed from the `exoscale_sks_cluster` resource in a previous release, replaced by the `exoscale_ccm`, `exoscale_csi`, `metrics_server` and `enable_karpenter` booleans. From v0.79.0, the `exoscale_sks_cluster` and `exoscale_sks_cluster_list` data sources follow: `addons` is removed, and the same four booleans are exposed instead.
+The `addons` attribute was removed from the `exoscale_sks_cluster` resource in a previous release, replaced by the `exoscale_ccm`, `exoscale_csi`, `metrics_server` and `enable_karpenter` booleans. From v0.80.0, the `exoscale_sks_cluster` and `exoscale_sks_cluster_list` data sources follow: `addons` is removed, and the same four booleans are exposed instead.
 
 A configuration that still references `addons` fails at plan with an error such as:
 
@@ -37,7 +37,7 @@ Since these are data sources, they are fully re-read on every `plan`/`apply`: on
 
 Each attribute is `true` when the add-on is deployed on the cluster, `false` otherwise.
 
-**Before (v0.78.x):**
+**Before (v0.79.x):**
 ```hcl
 data "exoscale_sks_cluster" "my_cluster" {
   zone = "ch-gva-2"
@@ -49,7 +49,7 @@ output "ccm_enabled" {
 }
 ```
 
-**After (v0.79.x):**
+**After (v0.80.x):**
 ```hcl
 data "exoscale_sks_cluster" "my_cluster" {
   zone = "ch-gva-2"
@@ -63,7 +63,7 @@ output "ccm_enabled" {
 
 The same applies to every item of `exoscale_sks_cluster_list`'s `clusters` attribute:
 
-**Before (v0.78.x):**
+**Before (v0.79.x):**
 ```hcl
 data "exoscale_sks_cluster_list" "all" {
   zone = "ch-gva-2"
@@ -77,7 +77,7 @@ locals {
 }
 ```
 
-**After (v0.79.x):**
+**After (v0.80.x):**
 ```hcl
 data "exoscale_sks_cluster_list" "all" {
   zone = "ch-gva-2"
@@ -100,7 +100,7 @@ terraform {
   required_providers {
     exoscale = {
       source  = "exoscale/exoscale"
-      version = "~> 0.79.0"
+      version = "~> 0.80.0"
     }
   }
 }

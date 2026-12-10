@@ -5,6 +5,10 @@
 IMPROVEMENTS:
 
 - docs: clearify dbaas opensearch version attribute (#681)
+BREAKING CHANGES:
+
+- `exoscale_sks_cluster` and `exoscale_sks_cluster_list` data sources: the `addons` attribute is removed, as it was from the resource. Use `exoscale_ccm`, `exoscale_csi`, `metrics_server` and `enable_karpenter` instead, check the [migration guide](docs/guides/migration-of-sks-cluster-datasources-from-v0_79_x-to-v0_80_x.md). #676
+
 
 ## 0.79.1
 
@@ -29,7 +33,6 @@ BREAKING CHANGES:
 
 - `exoscale_security_group_rule`: `start_port`, `end_port`, `icmp_type` and `icmp_code` are rejected at plan with the `AH`, `ESP`, `GRE`, `IPIP` and `ALL` protocols, as the API does. They used to be silently not sent but kept in state: remove them from the configuration, check the [migration guide](docs/guides/migration-of-security-group-rule-from-v0_78_x-to-v0_79_x.md). #674
 - `exoscale_security_group_rule`: `start_port` and `end_port` are rejected at plan with the `ICMP` and `ICMPv6` protocols, `icmp_type` and `icmp_code` with the `TCP` (the default) and `UDP` protocols: remove them from the configuration, check the [migration guide](docs/guides/migration-of-security-group-rule-from-v0_78_x-to-v0_79_x.md). #674
-- `exoscale_sks_cluster` and `exoscale_sks_cluster_list` data sources: the `addons` attribute is removed, as it was from the resource. Use `exoscale_ccm`, `exoscale_csi`, `metrics_server` and `enable_karpenter` instead, check the [migration guide](docs/guides/migration-of-sks-cluster-datasources-from-v0_78_x-to-v0_79_x.md). #676
 
 BUG FIXES:
 
