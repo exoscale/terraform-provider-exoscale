@@ -116,7 +116,7 @@ Optional:
 - `max_index_count` (Number, Deprecated) Maximum number of indexes to keep (Minimum value is `0`)
 - `recovery_backup_name` (String) ❗ Name of a backup to recover from
 - `settings` (String) OpenSearch-specific settings, in json. e.g.`jsonencode({thread_pool_search_size: 64})`. Use `exo x get-dbaas-settings-opensearch` to get a list of available settings.
-- `version` (String) ❗ OpenSearch major version (`exo dbaas type show opensearch` for reference)
+- `version` (String) ❗ OpenSearch version (`exo dbaas type show opensearch` for list of available versions)
 
 <a id="nestedatt--opensearch--dashboards"></a>
 ### Nested Schema for `opensearch.dashboards`

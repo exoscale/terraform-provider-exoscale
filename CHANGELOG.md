@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+IMPROVEMENTS:
+
+- docs: clearify dbaas opensearch version attribute (#681)
+
 ## 0.79.1
 
 BUG FIXES:
