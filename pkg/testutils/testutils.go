@@ -90,7 +90,12 @@ func APIClientV3() (*v3.Client, error) {
 		os.Getenv("EXOSCALE_API_SECRET"),
 	)
 
-	client, err := v3.NewClient(creds)
+	var opts []v3.ClientOpt
+	if ep := os.Getenv("EXOSCALE_API_ENDPOINT"); ep != "" {
+		opts = append(opts, v3.ClientOptWithEndpoint(v3.Endpoint(ep)))
+	}
+
+	client, err := v3.NewClient(creds, opts...)
 
 	if err != nil {
 		return nil, err
@@ -147,4 +152,14 @@ func resFromState(s *terraform.State, r string) (*terraform.InstanceState, error
 // reattach.
 var TestAccProtoV6ProviderFactories = map[string]func() (tfprotov6.ProviderServer, error){
 	"exoscale": providerserver.NewProtocol6WithError(&provider.ExoscaleProvider{}),
+}
+
+// TestZone returns the zone the SKS acceptance tests run in. It defaults to
+// TestZoneName, but honours EXOSCALE_ZONE
+func TestZone() string {
+	if z := os.Getenv("EXOSCALE_ZONE"); z != "" {
+		return z
+	}
+
+	return TestZoneName
 }

@@ -95,10 +95,10 @@ Acceptance tests need API credentials. Set them in the environment, or use the l
 
 ```sh
 go test -tags=local_integration -run TestDatabaseLocal \
-  -account=owner-production -timeout 60m ./pkg/resources/database/
+  -timeout 60m ./pkg/resources/database/ -account=owner-production
 ```
 
-The `local_integration` build tag keeps the helper out of CI. Every acceptance test package exposes a `TestXxxLocal` entry point that way. See [exoscale/cli#837](https://github.com/exoscale/cli/pull/837) for the original.
+The `local_integration` build tag keeps the helper out of CI. Every acceptance test package exposes a `TestXxxLocal` entry point that way. The helper exports the account's `key`/`secret`, and, when the account block defines them, its `defaultZone`, `endpoint` and `environment`. Note that `-account` is a test-binary flag: the go tool only passes unknown flags to the test binary when they come after the package path. See [exoscale/cli#837](https://github.com/exoscale/cli/pull/837) for the original.
 
 ### Development Setup
 

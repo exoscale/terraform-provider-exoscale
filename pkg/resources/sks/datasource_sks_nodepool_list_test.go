@@ -21,7 +21,7 @@ func TestAccDataSourceSKSNodepoolList(t *testing.T) {
 		ds          = "data.exoscale_sks_nodepool_list.list"
 	)
 
-	td := sksTestdata{Zone: testZoneName, ID: time.Now().UnixNano()}
+	td := sksTestdata{Zone: testutils.TestZone(), ID: time.Now().UnixNano()}
 	name := testutils.ResourceName(td.ID)
 
 	tftest.Test(t, tftest.TestCase{
