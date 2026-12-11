@@ -14,7 +14,7 @@ const DefaultLocalAccount = "owner-production"
 // LoadLocalCreds reads an Exoscale account block from the local exoscale.toml
 // whose name contains `account` and exports its credentials to the test
 // process via t.Setenv: EXOSCALE_API_KEY, EXOSCALE_API_SECRET, and, when the
-// block defines them, EXOSCALE_ZONE, EXOSCALE_API_ENDPOINT and EXOSCALE_API_ENVIRONMENT.
+// block defines them, EXOSCALE_ZONE and EXOSCALE_API_ENDPOINT.
 // The config file is resolved in
 // the same order as the CLI: $EXOSCALE_CONFIG if set, otherwise
 // $UserConfigDir/exoscale/exoscale.toml
@@ -64,9 +64,6 @@ func LoadLocalCreds(t *testing.T, account string) {
 		}
 		if endpoint := tomlStringValue(block, "endpoint"); endpoint != "" {
 			t.Setenv("EXOSCALE_API_ENDPOINT", endpoint)
-		}
-		if environment := tomlStringValue(block, "environment"); environment != "" {
-			t.Setenv("EXOSCALE_API_ENVIRONMENT", environment)
 		}
 		return
 	}

@@ -153,3 +153,13 @@ func resFromState(s *terraform.State, r string) (*terraform.InstanceState, error
 var TestAccProtoV6ProviderFactories = map[string]func() (tfprotov6.ProviderServer, error){
 	"exoscale": providerserver.NewProtocol6WithError(&provider.ExoscaleProvider{}),
 }
+
+// TestZone returns the zone the SKS acceptance tests run in. It defaults to
+// TestZoneName, but honours EXOSCALE_ZONE
+func TestZone() string {
+	if z := os.Getenv("EXOSCALE_ZONE"); z != "" {
+		return z
+	}
+
+	return TestZoneName
+}

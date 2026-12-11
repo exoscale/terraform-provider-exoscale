@@ -13,18 +13,7 @@ var flagAccount = flag.String("account", "", "account name substring in exoscale
 
 // The TestXxxLocal functions below mirror the corresponding acceptance tests,
 // but pull the API credentials from ~/.config/exoscale/exoscale.toml via the
-// -account flag (see testutils.LoadLocalCreds). The zone the SKS tests run in
-// is taken from the account's defaultZone, and its endpoint (e.g. ppapi) is
-// honoured through EXOSCALE_API_ENDPOINT. Run one with:
-//
-//	go test -tags=local_integration -run TestAccResourceSKSNodepoolLocal \
-//	  -timeout 60m ./pkg/resources/sks/ -account=<name>
-//
-// (an unanchored -run pattern like TestAccResourceSKSNodepool matches the
-// Local entry point as well as the plain test, which is skipped when TF_ACC
-// is not set in the environment; note that -account must come after the
-// package path, as the go tool only passes unknown flags to the test binary
-// in that position).
+// -account flag
 
 func TestAccResourceSKSNodepoolLocal(t *testing.T) {
 	testutils.RunLocal(t, *flagAccount, "TestAccResourceSKSNodepool", TestAccResourceSKSNodepool)

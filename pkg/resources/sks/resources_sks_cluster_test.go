@@ -20,20 +20,6 @@ import (
 	"github.com/exoscale/terraform-provider-exoscale/pkg/utils"
 )
 
-// testZoneName() returns the zone the SKS acceptance tests run in. It defaults
-// to testutils.TestZoneName, but honours EXOSCALE_ZONE, which
-// testutils.LoadLocalCreds sets from the local account's default zone for
-// environments where the default zone is not available (e.g. ppapi). It is a
-// function rather than a package variable because EXOSCALE_ZONE is only set
-// when the local credentials are loaded, i.e. after binary initialization.
-func testZoneName() string {
-	if z := os.Getenv("EXOSCALE_ZONE"); z != "" {
-		return z
-	}
-
-	return testutils.TestZoneName
-}
-
 const (
 	defaultSKSClusterCNI              = "calico"
 	defaultSKSClusterServiceLevel     = "pro"
@@ -103,7 +89,7 @@ func TestAccResourceSKSCluster(t *testing.T) {
 		sksCluster egoscale.SKSCluster
 	)
 
-	td := sksTestdata{Zone: testZoneName(), ID: time.Now().UnixNano()}
+	td := sksTestdata{Zone: testutils.TestZone(), ID: time.Now().UnixNano()}
 	name := testutils.ResourceName(td.ID)
 
 	versions := testGetSKSClusterVersions(t)
@@ -229,7 +215,7 @@ func TestAccResourceSKSCluster(t *testing.T) {
 				ResourceName: r,
 				ImportStateIdFunc: func(sksCluster *egoscale.SKSCluster) resource.ImportStateIdFunc {
 					return func(*terraform.State) (string, error) {
-						return fmt.Sprintf("%s@%s", sksCluster.ID, testZoneName()), nil
+						return fmt.Sprintf("%s@%s", sksCluster.ID, testutils.TestZone()), nil
 					}
 				}(&sksCluster),
 				ImportState:       true,
@@ -311,7 +297,7 @@ func TestAccResourceSKSClusterWithAudit(t *testing.T) {
 		sksCluster egoscale.SKSCluster
 	)
 
-	td := sksTestdata{Zone: testZoneName(), ID: time.Now().UnixNano()}
+	td := sksTestdata{Zone: testutils.TestZone(), ID: time.Now().UnixNano()}
 	name := testutils.ResourceName(td.ID)
 
 	versions := testGetSKSClusterVersions(t)
@@ -437,7 +423,7 @@ func TestAccResourceSKSClusterWithKarpenter(t *testing.T) {
 		sksCluster egoscale.SKSCluster
 	)
 
-	td := sksTestdata{Zone: testZoneName(), ID: time.Now().UnixNano()}
+	td := sksTestdata{Zone: testutils.TestZone(), ID: time.Now().UnixNano()}
 	name := testutils.ResourceName(td.ID)
 
 	versions := testGetSKSClusterVersions(t)
@@ -568,7 +554,7 @@ func TestAccResourceSKSClusterWithAllowedNetworks(t *testing.T) {
 		sksCluster egoscale.SKSCluster
 	)
 
-	td := sksTestdata{Zone: testZoneName(), ID: time.Now().UnixNano()}
+	td := sksTestdata{Zone: testutils.TestZone(), ID: time.Now().UnixNano()}
 	name := testutils.ResourceName(td.ID)
 
 	checkAllowedNetworks := func(want []string) resource.TestCheckFunc {
@@ -638,7 +624,7 @@ func testGetSKSClusterVersions(t *testing.T) []string {
 	client, err := utils.SwitchClientZone(
 		ctx,
 		defaultClient,
-		egoscale.ZoneName(testZoneName()),
+		egoscale.ZoneName(testutils.TestZone()),
 	)
 	if err != nil {
 		t.Fatalf("unable to initialize Exoscale client: %s", err)
@@ -674,7 +660,7 @@ func testAccCheckResourceSKSClusterExists(r string, sksCluster *egoscale.SKSClus
 		client, err := utils.SwitchClientZone(
 			ctx,
 			defaultClient,
-			egoscale.ZoneName(testZoneName()),
+			egoscale.ZoneName(testutils.TestZone()),
 		)
 		if err != nil {
 			return fmt.Errorf("unable to initialize Exoscale client: %s", err)
@@ -700,7 +686,7 @@ func testAccCheckResourceSKSClusterDestroy(sksCluster *egoscale.SKSCluster) reso
 		client, err := utils.SwitchClientZone(
 			ctx,
 			defaultClient,
-			egoscale.ZoneName(testZoneName()),
+			egoscale.ZoneName(testutils.TestZone()),
 		)
 		if err != nil {
 			return fmt.Errorf("unable to initialize Exoscale client: %s", err)
