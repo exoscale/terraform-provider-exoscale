@@ -36,7 +36,7 @@ func TestAccResourceSKSNodepool(t *testing.T) {
 		sksNodepool egoscale.SKSNodepool
 	)
 
-	td := sksTestdata{Zone: testZoneName, ID: time.Now().UnixNano()}
+	td := sksTestdata{Zone: testutils.TestZone(), ID: time.Now().UnixNano()}
 	name := testutils.ResourceName(td.ID)
 
 	resource.Test(t, resource.TestCase{
@@ -139,7 +139,7 @@ func TestAccResourceSKSNodepool(t *testing.T) {
 				ResourceName: r,
 				ImportStateIdFunc: func(sksCluster *egoscale.SKSCluster, sksNodepool *egoscale.SKSNodepool) resource.ImportStateIdFunc {
 					return func(*terraform.State) (string, error) {
-						return fmt.Sprintf("%s/%s@%s", sksCluster.ID, sksNodepool.ID, testZoneName), nil
+						return fmt.Sprintf("%s/%s@%s", sksCluster.ID, sksNodepool.ID, testutils.TestZone()), nil
 					}
 				}(&sksCluster, &sksNodepool),
 				ImportState:       true,
@@ -230,7 +230,7 @@ func testAccCheckResourceSKSNodepoolExists(r string, sksNodepool *egoscale.SKSNo
 		client, err := utils.SwitchClientZone(
 			ctx,
 			defaultClient,
-			egoscale.ZoneName(testZoneName),
+			egoscale.ZoneName(testutils.TestZone()),
 		)
 		if err != nil {
 			return fmt.Errorf("unable to initialize Exoscale client: %s", err)
@@ -276,7 +276,7 @@ func testAccCheckResourceSKSNodepoolDestroy(r string) resource.TestCheckFunc {
 		client, err := utils.SwitchClientZone(
 			ctx,
 			defaultClient,
-			egoscale.ZoneName(testZoneName),
+			egoscale.ZoneName(testutils.TestZone()),
 		)
 		if err != nil {
 			return fmt.Errorf("unable to initialize Exoscale client: %s", err)

@@ -9,9 +9,8 @@ import (
 	"github.com/exoscale/terraform-provider-exoscale/pkg/testutils"
 )
 
-var flagAccount = flag.String("account", testutils.DefaultLocalAccount, "account name substring in exoscale.toml")
+var flagAccount = flag.String("account", "", "account name substring in exoscale.toml (defaults to "+testutils.DefaultLocalAccount+")")
 
 func TestNLBLocal(t *testing.T) {
-	testutils.LoadLocalCreds(t, *flagAccount)
-	TestNLB(t)
+	testutils.RunLocal(t, *flagAccount, "TestNLB", TestNLB)
 }
