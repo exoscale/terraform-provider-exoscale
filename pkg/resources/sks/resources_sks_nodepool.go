@@ -1010,7 +1010,8 @@ func (r *ResourceNodepool) Update(ctx context.Context, req resource.UpdateReques
 		PublicIPAssignment: exoscale.UpdateSKSNodepoolRequestPublicIPAssignment(nodepool.PublicIPAssignment),
 		SecurityGroups:     nodepool.SecurityGroups,
 		Taints:             nodepool.Taints,
-		// The API detaches the nodepool from its VPC when "vpc" is null.
+		// The current VPC attachment, re-sent as is unless the plan modifies
+		// it. If it's removed, we send an empty map
 		Vpc: (*exoscale.UpdateSKSNodepoolRequestVpc)(nodepool.Vpc),
 		// CPUManager, KubeReserved and SystemReserved are left nil (null, a
 		// no-op for the API) unless the plan changes them: a changed value is
@@ -1246,7 +1247,14 @@ func (r *ResourceNodepool) Update(ctx context.Context, req resource.UpdateReques
 	}
 
 	if !plan.VPC.Equal(state.VPC) {
-		updateReq.Vpc = (*exoscale.UpdateSKSNodepoolRequestVpc)(r.vpcRef(ctx, plan, &resp.Diagnostics))
+		if ref := r.vpcRef(ctx, plan, &resp.Diagnostics); ref != nil {
+			updateReq.Vpc = (*exoscale.UpdateSKSNodepoolRequestVpc)(ref)
+		} else {
+			// The block was removed from the configuration: send an empty
+			// object so the API detaches the nodepool from its VPC (null
+			// is a no-op).
+			updateReq.Vpc = &exoscale.UpdateSKSNodepoolRequestVpc{}
+		}
 		if resp.Diagnostics.HasError() {
 			return
 		}
