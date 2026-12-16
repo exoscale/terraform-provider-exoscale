@@ -22,7 +22,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/objectplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/setplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
@@ -210,10 +209,6 @@ func (r *ResourceNodepool) Schema(ctx context.Context, req resource.SchemaReques
 						Description:         "The CPU management policy used by the kubelet ('static' grants exclusive CPUs to Guaranteed pods requesting integer CPU limits; 'none' does not).",
 						MarkdownDescription: "The CPU management policy used by the kubelet (`static` grants exclusive CPUs to [Guaranteed](https://kubernetes.io/docs/concepts/workloads/pods/pod-qos/) pods requesting integer CPU limits; `none` does not).",
 						Optional:            true,
-						Computed:            true,
-						PlanModifiers: []planmodifier.String{
-							stringplanmodifier.UseStateForUnknown(),
-						},
 						Validators: []validator.String{
 							stringvalidator.OneOf("static", "none"),
 						},
@@ -223,19 +218,11 @@ func (r *ResourceNodepool) Schema(ctx context.Context, req resource.SchemaReques
 						MarkdownDescription: "CPU manager policy options refining the behavior of the `static` policy (only valid with `static`).",
 						ElementType:         types.StringType,
 						Optional:            true,
-						Computed:            true,
-						PlanModifiers: []planmodifier.Set{
-							setplanmodifier.UseStateForUnknown(),
-						},
 					},
 					"reconcile_period": schema.StringAttribute{
 						Description:         "The CPU manager reconcile period used by the kubelet (k8s duration format, e.g. '10s').",
 						MarkdownDescription: "The CPU manager reconcile period used by the kubelet (k8s duration format, e.g. `10s`).",
 						Optional:            true,
-						Computed:            true,
-						PlanModifiers: []planmodifier.String{
-							stringplanmodifier.UseStateForUnknown(),
-						},
 					},
 				},
 			},
@@ -330,28 +317,16 @@ func (r *ResourceNodepool) Schema(ctx context.Context, req resource.SchemaReques
 						Description:         "The CPU reservation, e.g. '200m'.",
 						MarkdownDescription: "The CPU reservation, e.g. `200m`.",
 						Optional:            true,
-						Computed:            true,
-						PlanModifiers: []planmodifier.String{
-							stringplanmodifier.UseStateForUnknown(),
-						},
 					},
 					"ephemeral_storage": schema.StringAttribute{
 						Description:         "The ephemeral storage reservation, e.g. '1Gi'.",
 						MarkdownDescription: "The ephemeral storage reservation, e.g. `1Gi`.",
 						Optional:            true,
-						Computed:            true,
-						PlanModifiers: []planmodifier.String{
-							stringplanmodifier.UseStateForUnknown(),
-						},
 					},
 					"memory": schema.StringAttribute{
 						Description:         "The memory reservation, e.g. '512Mi'.",
 						MarkdownDescription: "The memory reservation, e.g. `512Mi`.",
 						Optional:            true,
-						Computed:            true,
-						PlanModifiers: []planmodifier.String{
-							stringplanmodifier.UseStateForUnknown(),
-						},
 					},
 				},
 			},
@@ -425,28 +400,16 @@ func (r *ResourceNodepool) Schema(ctx context.Context, req resource.SchemaReques
 						Description:         "The CPU reservation, e.g. '200m'.",
 						MarkdownDescription: "The CPU reservation, e.g. `200m`.",
 						Optional:            true,
-						Computed:            true,
-						PlanModifiers: []planmodifier.String{
-							stringplanmodifier.UseStateForUnknown(),
-						},
 					},
 					"ephemeral_storage": schema.StringAttribute{
 						Description:         "The ephemeral storage reservation, e.g. '1Gi'.",
 						MarkdownDescription: "The ephemeral storage reservation, e.g. `1Gi`.",
 						Optional:            true,
-						Computed:            true,
-						PlanModifiers: []planmodifier.String{
-							stringplanmodifier.UseStateForUnknown(),
-						},
 					},
 					"memory": schema.StringAttribute{
 						Description:         "The memory reservation, e.g. '512Mi'.",
 						MarkdownDescription: "The memory reservation, e.g. `512Mi`.",
 						Optional:            true,
-						Computed:            true,
-						PlanModifiers: []planmodifier.String{
-							stringplanmodifier.UseStateForUnknown(),
-						},
 					},
 				},
 			},
@@ -652,6 +615,9 @@ func (r *ResourceNodepool) UpgradeState(ctx context.Context) map[int64]resource.
 					InstancePoolID:       priorState.InstancePoolID,
 					InstancePrefix:       priorState.InstancePrefix,
 					InstanceType:         priorState.InstanceType,
+					CPUManager:           types.ObjectNull(cpuManagerAttrTypes()),
+					KubeReserved:         types.ObjectNull(reservedResourcesAttrTypes()),
+					SystemReserved:       types.ObjectNull(reservedResourcesAttrTypes()),
 					KubeletMaxPods:       priorState.KubeletMaxPods,
 					Labels:               priorState.Labels,
 					Name:                 priorState.Name,
@@ -1652,8 +1618,8 @@ func (r *ResourceNodepool) applyNodepoolComputed(
 		diags.Append(d...)
 		model.CPUManager = obj
 	} else if !model.CPUManager.IsNull() {
-		// The object is configured, but its nested attributes are
-		// Optional+Computed too: fill in those left unknown.
+		// The object is configured: fill in any nested attribute left
+		// unknown by a configuration value computed at apply time.
 		var block cpuManagerModel
 		diags.Append(model.CPUManager.As(ctx, &block, basetypes.ObjectAsOptions{})...)
 		if diags.HasError() {
@@ -1698,8 +1664,8 @@ func (r *ResourceNodepool) applyNodepoolComputed(
 			diags.Append(d...)
 			*target.model = obj
 		} else if !target.model.IsNull() {
-			// The object is configured, but its nested attributes are
-			// Optional+Computed too: fill in those left unknown.
+			// The object is configured: fill in any nested attribute left
+			// unknown by a configuration value computed at apply time.
 			var block reservedResourcesModel
 			diags.Append(target.model.As(ctx, &block, basetypes.ObjectAsOptions{})...)
 			if diags.HasError() {

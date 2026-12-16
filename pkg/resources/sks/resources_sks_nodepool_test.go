@@ -186,6 +186,60 @@ func TestAccResourceSKSNodepool(t *testing.T) {
 				ImportStateVerify: true,
 			},
 			{
+				// Remove the memory and ephemeral_storage subfields from the
+				// kube_reserved block: the provider must not reuse their
+				// previous values from the state in the update payload, so
+				// the API clears the reservations.
+				Config: parseSKSConfig(t, "./testdata/027.sksnp_update_kube_reserved.tf.tmpl", td),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckResourceSKSNodepoolExists(r, &sksNodepool),
+					func(s *terraform.State) error {
+						a := assert.New(t)
+
+						if a.NotNil(sksNodepool.KubeReserved) {
+							a.Equal("300m", sksNodepool.KubeReserved.CPU)
+							a.Equal("", sksNodepool.KubeReserved.Memory)
+							a.Equal("", sksNodepool.KubeReserved.EphemeralStorage)
+						}
+						return nil
+					},
+					resource.TestCheckResourceAttr(r, "cpu_manager.policy", "static"),
+					resource.TestCheckResourceAttr(r, "cpu_manager.policy_options.#", "1"),
+					resource.TestCheckResourceAttr(r, "kube_reserved.cpu", "300m"),
+					resource.TestCheckNoResourceAttr(r, "kube_reserved.memory"),
+					resource.TestCheckNoResourceAttr(r, "kube_reserved.ephemeral_storage"),
+					resource.TestCheckResourceAttr(r, "system_reserved.cpu", "200m"),
+				),
+			},
+			{
+				// Switch the cpu_manager policy from "static" to "none" and
+				// remove the policy_options and reconcile_period subfields:
+				// the provider must send the block as configured, without
+				// the subfields that were part of the state, so the API
+				// drops them.
+				Config: parseSKSConfig(t, "./testdata/028.sksnp_update_cpu_manager.tf.tmpl", td),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckResourceSKSNodepoolExists(r, &sksNodepool),
+					func(s *terraform.State) error {
+						a := assert.New(t)
+
+						if a.NotNil(sksNodepool.CPUManager) {
+							a.Equal(egoscale.CPUManagerPolicyNone, sksNodepool.CPUManager.Policy)
+							a.Empty(sksNodepool.CPUManager.PolicyOptions)
+							a.Equal("", sksNodepool.CPUManager.ReconcilePeriod)
+						}
+						if a.NotNil(sksNodepool.KubeReserved) {
+							a.Equal("300m", sksNodepool.KubeReserved.CPU)
+						}
+						return nil
+					},
+					resource.TestCheckResourceAttr(r, "cpu_manager.policy", "none"),
+					resource.TestCheckNoResourceAttr(r, "cpu_manager.policy_options.#"),
+					resource.TestCheckNoResourceAttr(r, "cpu_manager.reconcile_period"),
+					resource.TestCheckResourceAttr(r, "kube_reserved.cpu", "300m"),
+				),
+			},
+			{
 				// Update kubelet image GC, and remove the cpu_manager,
 				// kube_reserved and system_reserved blocks: the provider must
 				// send them as empty objects so the API clears them.
