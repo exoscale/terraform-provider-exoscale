@@ -50,7 +50,7 @@ jobs:
       - name: Install goaffected
         if: github.event_name == 'pull_request'
         env:
-          GOAFFECTED_VERSION: main # pin a tag or commit SHA once one exists
+          GOAFFECTED_VERSION: v0.2.0
         run: go install "github.com/exoscale/goaffected@${GOAFFECTED_VERSION}"
 
       # Only on PRs: pushes to master and manual runs skip this step and run
