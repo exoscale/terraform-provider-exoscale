@@ -11,6 +11,7 @@ import (
 	exoscale "github.com/exoscale/egoscale/v3"
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
+	"github.com/hashicorp/terraform-plugin-framework-validators/setvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -219,6 +220,10 @@ func (r *ResourceNodepool) Schema(ctx context.Context, req resource.SchemaReques
 						MarkdownDescription: "CPU manager policy options refining the behavior of the `static` policy (only valid with `static`).",
 						ElementType:         types.StringType,
 						Optional:            true,
+						Validators: []validator.Set{
+							// An empty set cannot be read back from the API
+							setvalidator.SizeAtLeast(1),
+						},
 					},
 					"reconcile_period": schema.StringAttribute{
 						Description:         "The CPU manager reconcile period used by the kubelet (k8s duration format, e.g. '10s').",
@@ -1466,10 +1471,9 @@ func sksNodepoolVPC(ctx context.Context, ref *exoscale.VpcRef) (types.Object, di
 
 // sksNodepoolCPUManager converts the nodepool CPU manager returned by the API
 // to a "cpu_manager" object. The API omits "policy-options" when the nodepool
-// has no options, so an explicitly configured empty set cannot be read back
-// from it: pass priorPolicyOptions (the previous state value, if any) to keep
-// it.
-func sksNodepoolCPUManager(ctx context.Context, cm *exoscale.CPUManager, priorPolicyOptions *types.Set) (types.Object, diag.Diagnostics) {
+// has no options, which the resource schema rejects (empty sets cannot be
+// expressed and read back).
+func sksNodepoolCPUManager(ctx context.Context, cm *exoscale.CPUManager) (types.Object, diag.Diagnostics) {
 	var diags diag.Diagnostics
 
 	if cm == nil {
@@ -1477,13 +1481,10 @@ func sksNodepoolCPUManager(ctx context.Context, cm *exoscale.CPUManager, priorPo
 	}
 
 	policyOptions := types.SetNull(types.StringType)
-	switch {
-	case len(cm.PolicyOptions) > 0:
+	if len(cm.PolicyOptions) > 0 {
 		set, d := types.SetValueFrom(ctx, types.StringType, cm.PolicyOptions)
 		diags.Append(d...)
 		policyOptions = set
-	case priorPolicyOptions != nil:
-		policyOptions = *priorPolicyOptions
 	}
 
 	obj, d := types.ObjectValueFrom(ctx, cpuManagerAttrTypes(), cpuManagerModel{
@@ -1617,7 +1618,7 @@ func (r *ResourceNodepool) applyNodepoolComputed(
 	}
 
 	if model.CPUManager.IsUnknown() {
-		obj, d := sksNodepoolCPUManager(ctx, nodepool.CPUManager, nil)
+		obj, d := sksNodepoolCPUManager(ctx, nodepool.CPUManager)
 		diags.Append(d...)
 		model.CPUManager = obj
 	} else if !model.CPUManager.IsNull() {
@@ -1742,25 +1743,7 @@ func (r *ResourceNodepool) applyNodepool(
 	model.InstanceType = types.StringValue(utils.InstanceTypeName(instanceType))
 	model.IPForwarding = types.BoolValue(nodepool.IPForwarding != nil && *nodepool.IPForwarding)
 
-	// The API omits "policy-options" when the nodepool has no options, so an
-	// explicitly configured empty set cannot be read back from it: keep it
-	// from the previous state (an empty set is the only value that the API
-	// both omits and the user can express, so a previous non-empty set is
-	// left to the API's response).
-	var priorPolicyOptions *types.Set
-	if nodepool.CPUManager != nil && len(nodepool.CPUManager.PolicyOptions) == 0 &&
-		!model.CPUManager.IsNull() && !model.CPUManager.IsUnknown() {
-		var prior cpuManagerModel
-		diags.Append(model.CPUManager.As(ctx, &prior, basetypes.ObjectAsOptions{})...)
-		if !diags.HasError() && !prior.PolicyOptions.IsNull() && !prior.PolicyOptions.IsUnknown() {
-			var options []string
-			diags.Append(prior.PolicyOptions.ElementsAs(ctx, &options, false)...)
-			if !diags.HasError() && len(options) == 0 {
-				priorPolicyOptions = &prior.PolicyOptions
-			}
-		}
-	}
-	cpuManager, d := sksNodepoolCPUManager(ctx, nodepool.CPUManager, priorPolicyOptions)
+	cpuManager, d := sksNodepoolCPUManager(ctx, nodepool.CPUManager)
 	diags.Append(d...)
 	model.CPUManager = cpuManager
 

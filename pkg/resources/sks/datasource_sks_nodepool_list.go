@@ -514,7 +514,7 @@ func (d *DataSourceNodepoolList) Read(ctx context.Context, req datasource.ReadRe
 				item.KubeletImageGC = obj
 			}
 
-			cpuManager, dg := sksNodepoolCPUManager(ctx, nodepool.CPUManager, nil)
+			cpuManager, dg := sksNodepoolCPUManager(ctx, nodepool.CPUManager)
 			resp.Diagnostics.Append(dg...)
 			item.CPUManager = cpuManager
 
