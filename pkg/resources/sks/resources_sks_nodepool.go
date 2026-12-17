@@ -48,6 +48,7 @@ Corresponding data source: [exoscale_sks_nodepool](../data-sources/sks_nodepool.
 var _ resource.Resource = &ResourceNodepool{}
 var _ resource.ResourceWithImportState = &ResourceNodepool{}
 var _ resource.ResourceWithUpgradeState = &ResourceNodepool{}
+var _ resource.ResourceWithValidateConfig = &ResourceNodepool{}
 
 type ResourceNodepool struct {
 	client *exoscale.Client
@@ -648,6 +649,17 @@ func (r *ResourceNodepool) UpgradeState(ctx context.Context) map[int64]resource.
 	}
 }
 
+func (r *ResourceNodepool) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
+	var config ResourceNodepoolModel
+
+	resp.Diagnostics.Append(req.Config.Get(ctx, &config)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	r.checkCPUManagerPolicy(ctx, config, &resp.Diagnostics)
+}
+
 func (r *ResourceNodepool) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	var plan ResourceNodepoolModel
 
@@ -741,11 +753,6 @@ func (r *ResourceNodepool) Create(ctx context.Context, req resource.CreateReques
 	if sr, ok := r.reservedResourcesBlock(ctx, plan.SystemReserved, &resp.Diagnostics); ok {
 		createReq.SystemReserved = sr
 	}
-	if resp.Diagnostics.HasError() {
-		return
-	}
-
-	r.checkCPUManagerPolicy(ctx, plan, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -983,11 +990,6 @@ func (r *ResourceNodepool) Update(ctx context.Context, req resource.UpdateReques
 		// no-op for the API) unless the plan changes them: a changed value is
 		// sent as is, a removed block is sent as an empty object, which the
 		// API treats as a removal.
-	}
-
-	r.checkCPUManagerPolicy(ctx, plan, &resp.Diagnostics)
-	if resp.Diagnostics.HasError() {
-		return
 	}
 
 	var updated bool
@@ -1373,9 +1375,10 @@ func (r *ResourceNodepool) reservedResourcesBlock(ctx context.Context, block typ
 	}, true
 }
 
-// checkCPUManagerPolicy reports an error when the plan requests the "static"
-// CPU manager policy without a CPU reservation in kube_reserved or
-// system_reserved, which the API rejects.
+// checkCPUManagerPolicy reports an error when the configuration requests the
+// "static" CPU manager policy without a CPU reservation in kube_reserved or
+// system_reserved, which the API rejects. It is called from ValidateConfig so
+// the error is reported at plan time.
 func (r *ResourceNodepool) checkCPUManagerPolicy(ctx context.Context, m ResourceNodepoolModel, diags *diag.Diagnostics) {
 	if m.CPUManager.IsNull() || m.CPUManager.IsUnknown() {
 		return
