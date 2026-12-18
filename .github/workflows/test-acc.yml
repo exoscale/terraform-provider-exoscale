@@ -8,14 +8,11 @@ on:
         required: false
         type: string
         default: ''
+  # No paths filter: goaffected decides which packages a PR affects, and skips
+  # the tests when there are none.
   pull_request:
     branches:
       - master
-    paths:
-      - 'go.mod'
-      - 'go.sum'
-      - '**.go'
-      - '.github/workflows/test-acc.yml'
   push:
     branches:
       - master
@@ -23,15 +20,69 @@ on:
       - 'go.mod'
       - 'go.sum'
       - '**.go'
+      - 'pkg/**/testdata/**'
       - '.github/workflows/test-acc.yml'
 
-# Prevent parallel execution of acc tests
-concurrency:
-  group: acc-tests
-  queue: max # prevent new acc test to cancel old one.
-
 jobs:
+  # Only on PRs: pushes to master and manual runs skip this job and run every
+  # package. Kept out of the acc-tests concurrency group: a PR that affects no
+  # package is skipped right away instead of queueing behind a running test job.
+  affected:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    outputs:
+      skip: ${{ steps.affected.outputs.skip }}
+      pkgs: ${{ steps.affected.outputs.pkgs }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          # goaffected needs the history to find the merge-base with the target branch, but
+          # only commits and file lists: blob:none skips old file contents.
+          fetch-depth: 0
+          filter: blob:none
+      - name: Set up Go
+        uses: actions/setup-go@v7.0.0
+        with:
+          go-version-file: 'go.mod'
+          cache: true
+          cache-dependency-path: 'go.sum'
+
+      - name: Install goaffected
+        env:
+          GOAFFECTED_VERSION: v0.2.0
+        run: go install "github.com/exoscale/goaffected@${GOAFFECTED_VERSION}"
+
+      - name: Select affected packages
+        id: affected
+        env:
+          BASE: origin/${{ github.base_ref }}
+        # If goaffected fails (broken .goaffected.yaml, go list error...), run
+        # every package (empty GO_TEST_PKGS) and report it as an error.
+        # goaffected is still being tried out on this repository: until we
+        # trust it, a failure must not leave a PR untested. This fallback
+        # will change once the trial is over.
+        run: |
+          if ! pkgs=$(goaffected -v -base "$BASE"); then
+            echo "::error title=goaffected failed::Running every acceptance test instead of only the affected ones. goaffected is still being tried out on this repository; its error is in this step's log."
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          elif [ -z "$pkgs" ]; then
+            echo "No package affected: skipping acceptance tests"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            printf 'Affected packages:\n%s\n' "$pkgs"
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+            echo "pkgs=$(echo $pkgs)" >> "$GITHUB_OUTPUT"
+          fi
+
   test:
+    needs: affected
+    # Also run when the affected job is skipped (push, manual run) or fails:
+    # its outputs are then empty and every package is tested.
+    if: ${{ !cancelled() && needs.affected.outputs.skip != 'true' }}
+    # Prevent parallel execution of acc tests
+    concurrency:
+      group: acc-tests
+      queue: max # prevent new acc test to cancel old one.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
@@ -45,12 +96,17 @@ jobs:
       - run: make pre-check
       - name: Run acceptance tests
         run: |
+          args=()
           if [ -n "${EXTRA_ARGS}" ]; then
-            make test-acc EXTRA_ARGS="${EXTRA_ARGS}"
-          else
-            make test-acc
+            args+=(EXTRA_ARGS="${EXTRA_ARGS}")
           fi
+          # Empty: the Makefile's default, every package with tests.
+          if [ -n "${PKGS}" ]; then
+            args+=(GO_TEST_PKGS="${PKGS}")
+          fi
+          make test-acc "${args[@]}"
         env:
+          PKGS: ${{ needs.affected.outputs.pkgs }}
           EXOSCALE_API_KEY: ${{ secrets.EXOSCALE_API_KEY }}
           EXOSCALE_API_SECRET: ${{ secrets.EXOSCALE_API_SECRET }}
           EXTRA_ARGS: ${{ inputs.test_run_pattern != '' && format('-parallel=3 -count=1 -failfast -run={0}', inputs.test_run_pattern) || '' }}
