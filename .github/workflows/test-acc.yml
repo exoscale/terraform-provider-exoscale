@@ -23,14 +23,16 @@ on:
       - 'pkg/**/testdata/**'
       - '.github/workflows/test-acc.yml'
 
-# Prevent parallel execution of acc tests
-concurrency:
-  group: acc-tests
-  queue: max # prevent new acc test to cancel old one.
-
 jobs:
-  test:
+  # Only on PRs: pushes to master and manual runs skip this job and run every
+  # package. Kept out of the acc-tests concurrency group: a PR that affects no
+  # package is skipped right away instead of queueing behind a running test job.
+  affected:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    outputs:
+      skip: ${{ steps.affected.outputs.skip }}
+      pkgs: ${{ steps.affected.outputs.pkgs }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -38,26 +40,20 @@ jobs:
           # only commits and file lists: blob:none skips old file contents.
           fetch-depth: 0
           filter: blob:none
-      - run: make go.mk
       - name: Set up Go
         uses: actions/setup-go@v7.0.0
         with:
           go-version-file: 'go.mod'
           cache: true
           cache-dependency-path: 'go.sum'
-      - run: make pre-check
 
       - name: Install goaffected
-        if: github.event_name == 'pull_request'
         env:
           GOAFFECTED_VERSION: v0.2.0
         run: go install "github.com/exoscale/goaffected@${GOAFFECTED_VERSION}"
 
-      # Only on PRs: pushes to master and manual runs skip this step and run
-      # every package.
       - name: Select affected packages
         id: affected
-        if: github.event_name == 'pull_request'
         env:
           BASE: origin/${{ github.base_ref }}
         # If goaffected fails (broken .goaffected.yaml, go list error...), run
@@ -78,8 +74,27 @@ jobs:
             echo "pkgs=$(echo $pkgs)" >> "$GITHUB_OUTPUT"
           fi
 
+  test:
+    needs: affected
+    # Also run when the affected job is skipped (push, manual run) or fails:
+    # its outputs are then empty and every package is tested.
+    if: ${{ !cancelled() && needs.affected.outputs.skip != 'true' }}
+    # Prevent parallel execution of acc tests
+    concurrency:
+      group: acc-tests
+      queue: max # prevent new acc test to cancel old one.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - run: make go.mk
+      - name: Set up Go
+        uses: actions/setup-go@v7.0.0
+        with:
+          go-version-file: 'go.mod'
+          cache: true
+          cache-dependency-path: 'go.sum'
+      - run: make pre-check
       - name: Run acceptance tests
-        if: steps.affected.outputs.skip != 'true'
         run: |
           args=()
           if [ -n "${EXTRA_ARGS}" ]; then
@@ -91,7 +106,7 @@ jobs:
           fi
           make test-acc "${args[@]}"
         env:
-          PKGS: ${{ steps.affected.outputs.pkgs }}
+          PKGS: ${{ needs.affected.outputs.pkgs }}
           EXOSCALE_API_KEY: ${{ secrets.EXOSCALE_API_KEY }}
           EXOSCALE_API_SECRET: ${{ secrets.EXOSCALE_API_SECRET }}
           EXTRA_ARGS: ${{ inputs.test_run_pattern != '' && format('-parallel=3 -count=1 -failfast -run={0}', inputs.test_run_pattern) || '' }}

@@ -18,7 +18,21 @@ triggers:
   - files: [go.mod, go.sum, vendor/]
     test: all
 
+  # Every acceptance test goes through the provider's Configure, but only
+  # imports it through pkg/testutils, which `direct` doesn't follow.
+  - files: [pkg/provider/]
+    test: [./pkg/resources/...]
+
+  # Templates the iam tests read from disk.
+  - files: [pkg/testutils/testdata/]
+    test: [./pkg/resources/iam]
+
   # Re-test everything when the acceptance-test workflow changes; other
   # workflows (unit tests, docs, release) don't run acceptance tests.
-  # - files: [.github/workflows/test-acc.yml]
-  #   test: all
+  - files: [.github/workflows/test-acc.yml]
+    test: all
+
+conditions:
+# The root package has no tests. Without this, a CHANGELOG.md or README.md
+# change selects it and queues a test job for nothing.
+  root: [.]
