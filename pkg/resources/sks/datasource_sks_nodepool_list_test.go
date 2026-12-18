@@ -86,6 +86,19 @@ func testAccCheckSKSNodepoolInList(dsAddr, nodepoolAddr, clusterAddr string) tft
 				return fmt.Errorf("nodepool %q has cluster_id %q, want %q", wantID, gotClusterID, wantClusterID)
 			}
 
+			if got := ds.Primary.Attributes[fmt.Sprintf("nodepools.%d.cpu_manager.policy", i)]; got != "none" {
+				return fmt.Errorf("nodepool %q has cpu_manager.policy %q, want %q", wantID, got, "none")
+			}
+			if got := ds.Primary.Attributes[fmt.Sprintf("nodepools.%d.cpu_manager.reconcile_period", i)]; got != "15s" {
+				return fmt.Errorf("nodepool %q has cpu_manager.reconcile_period %q, want %q", wantID, got, "15s")
+			}
+			if got := ds.Primary.Attributes[fmt.Sprintf("nodepools.%d.kube_reserved.cpu", i)]; got != "200m" {
+				return fmt.Errorf("nodepool %q has kube_reserved.cpu %q, want %q", wantID, got, "200m")
+			}
+			if got := ds.Primary.Attributes[fmt.Sprintf("nodepools.%d.system_reserved.memory", i)]; got != "256Mi" {
+				return fmt.Errorf("nodepool %q has system_reserved.memory %q, want %q", wantID, got, "256Mi")
+			}
+
 			return nil
 		}
 
