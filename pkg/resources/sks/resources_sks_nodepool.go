@@ -208,8 +208,8 @@ func (r *ResourceNodepool) Schema(ctx context.Context, req resource.SchemaReques
 				Optional:            true,
 				Attributes: map[string]schema.Attribute{
 					"policy": schema.StringAttribute{
-						Description:         "The CPU management policy used by the kubelet ('static' grants exclusive CPUs to Guaranteed pods requesting integer CPU limits; 'none' does not).",
-						MarkdownDescription: "The CPU management policy used by the kubelet (`static` grants exclusive CPUs to [Guaranteed](https://kubernetes.io/docs/concepts/workloads/pods/pod-qos/) pods requesting integer CPU limits; `none` does not).",
+						Description:         "The CPU management policy used by the kubelet ('static' grants exclusive CPUs to Guaranteed pods requesting integer CPU limits; 'none' does not). The 'static' policy requires a CPU reservation in kube_reserved.cpu or system_reserved.cpu.",
+						MarkdownDescription: "The CPU management policy used by the kubelet (`static` grants exclusive CPUs to [Guaranteed](https://kubernetes.io/docs/concepts/workloads/pods/pod-qos/) pods requesting integer CPU limits; `none` does not). The `static` policy requires a CPU reservation in `kube_reserved.cpu` or `system_reserved.cpu`.",
 						Optional:            true,
 						Validators: []validator.String{
 							stringvalidator.OneOf("static", "none"),
@@ -221,7 +221,6 @@ func (r *ResourceNodepool) Schema(ctx context.Context, req resource.SchemaReques
 						ElementType:         types.StringType,
 						Optional:            true,
 						Validators: []validator.Set{
-							// An empty set cannot be read back from the API
 							setvalidator.SizeAtLeast(1),
 						},
 					},
@@ -229,6 +228,9 @@ func (r *ResourceNodepool) Schema(ctx context.Context, req resource.SchemaReques
 						Description:         "The CPU manager reconcile period used by the kubelet (k8s duration format, e.g. '10s').",
 						MarkdownDescription: "The CPU manager reconcile period used by the kubelet (k8s duration format, e.g. `10s`).",
 						Optional:            true,
+						Validators: []validator.String{
+							stringvalidator.LengthAtLeast(1),
+						},
 					},
 				},
 			},
@@ -323,16 +325,25 @@ func (r *ResourceNodepool) Schema(ctx context.Context, req resource.SchemaReques
 						Description:         "The CPU reservation, e.g. '200m'.",
 						MarkdownDescription: "The CPU reservation, e.g. `200m`.",
 						Optional:            true,
+						Validators: []validator.String{
+							stringvalidator.LengthAtLeast(1),
+						},
 					},
 					"ephemeral_storage": schema.StringAttribute{
 						Description:         "The ephemeral storage reservation, e.g. '1Gi'.",
 						MarkdownDescription: "The ephemeral storage reservation, e.g. `1Gi`.",
 						Optional:            true,
+						Validators: []validator.String{
+							stringvalidator.LengthAtLeast(1),
+						},
 					},
 					"memory": schema.StringAttribute{
 						Description:         "The memory reservation, e.g. '512Mi'.",
 						MarkdownDescription: "The memory reservation, e.g. `512Mi`.",
 						Optional:            true,
+						Validators: []validator.String{
+							stringvalidator.LengthAtLeast(1),
+						},
 					},
 				},
 			},
@@ -406,16 +417,28 @@ func (r *ResourceNodepool) Schema(ctx context.Context, req resource.SchemaReques
 						Description:         "The CPU reservation, e.g. '200m'.",
 						MarkdownDescription: "The CPU reservation, e.g. `200m`.",
 						Optional:            true,
+						Validators: []validator.String{
+							// An empty string cannot be read back from the API
+							stringvalidator.LengthAtLeast(1),
+						},
 					},
 					"ephemeral_storage": schema.StringAttribute{
 						Description:         "The ephemeral storage reservation, e.g. '1Gi'.",
 						MarkdownDescription: "The ephemeral storage reservation, e.g. `1Gi`.",
 						Optional:            true,
+						Validators: []validator.String{
+							// An empty string cannot be read back from the API
+							stringvalidator.LengthAtLeast(1),
+						},
 					},
 					"memory": schema.StringAttribute{
 						Description:         "The memory reservation, e.g. '512Mi'.",
 						MarkdownDescription: "The memory reservation, e.g. `512Mi`.",
 						Optional:            true,
+						Validators: []validator.String{
+							// An empty string cannot be read back from the API
+							stringvalidator.LengthAtLeast(1),
+						},
 					},
 				},
 			},
@@ -662,7 +685,8 @@ func (r *ResourceNodepool) ValidateConfig(ctx context.Context, req resource.Vali
 		return
 	}
 
-	r.checkCPUManagerPolicy(ctx, config, &resp.Diagnostics)
+	checkEmptyBlocks(config, &resp.Diagnostics)
+	checkCPUManagerPolicy(ctx, config, &resp.Diagnostics)
 }
 
 func (r *ResourceNodepool) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
@@ -1382,9 +1406,10 @@ func (r *ResourceNodepool) reservedResourcesBlock(ctx context.Context, block typ
 
 // checkCPUManagerPolicy reports an error when the configuration requests the
 // "static" CPU manager policy without a CPU reservation in kube_reserved or
-// system_reserved, which the API rejects. It is called from ValidateConfig so
-// the error is reported at plan time.
-func (r *ResourceNodepool) checkCPUManagerPolicy(ctx context.Context, m ResourceNodepoolModel, diags *diag.Diagnostics) {
+// system_reserved (which the API rejects), or sets policy_options with any
+// other policy. It is called from ValidateConfig so the error is reported at
+// plan time.
+func checkCPUManagerPolicy(ctx context.Context, m ResourceNodepoolModel, diags *diag.Diagnostics) {
 	if m.CPUManager.IsNull() || m.CPUManager.IsUnknown() {
 		return
 	}
@@ -1395,27 +1420,42 @@ func (r *ResourceNodepool) checkCPUManagerPolicy(ctx context.Context, m Resource
 		return
 	}
 
-	if block.Policy.IsNull() || block.Policy.IsUnknown() || block.Policy.ValueString() != string(exoscale.CPUManagerPolicyStatic) {
+	if block.Policy.IsNull() || block.Policy.IsUnknown() {
 		return
 	}
 
-	for _, attr := range []struct {
+	if block.Policy.ValueString() != string(exoscale.CPUManagerPolicyStatic) {
+		if !block.PolicyOptions.IsNull() && !block.PolicyOptions.IsUnknown() && len(block.PolicyOptions.Elements()) > 0 {
+			diags.AddError(
+				`invalid CPU manager policy options`,
+				fmt.Sprintf("cpu_manager.policy_options is only valid with the %q CPU manager policy, but cpu_manager.policy is %q", string(exoscale.CPUManagerPolicyStatic), block.Policy.ValueString()),
+			)
+		}
+
+		return
+	}
+
+	for _, modelAttr := range []struct {
 		name string
 		obj  types.Object
 	}{
 		{"kube_reserved", m.KubeReserved},
 		{"system_reserved", m.SystemReserved},
 	} {
-		if attr.obj.IsNull() || attr.obj.IsUnknown() {
+		if modelAttr.obj.IsUnknown() {
+			return // can't tell yet
+		}
+
+		if modelAttr.obj.IsNull() {
 			continue
 		}
 
 		var rr reservedResourcesModel
-		diags.Append(attr.obj.As(ctx, &rr, basetypes.ObjectAsOptions{})...)
+		diags.Append(modelAttr.obj.As(ctx, &rr, basetypes.ObjectAsOptions{})...)
 		if diags.HasError() {
 			return
 		}
-		if !rr.CPU.IsNull() && !rr.CPU.IsUnknown() && rr.CPU.ValueString() != "" {
+		if !rr.CPU.IsUnknown() && rr.CPU.ValueString() != "" {
 			return
 		}
 	}
@@ -1424,6 +1464,41 @@ func (r *ResourceNodepool) checkCPUManagerPolicy(ctx context.Context, m Resource
 		`the "static" CPU manager policy requires a CPU reservation`,
 		"when cpu_manager.policy is \"static\", kube_reserved.cpu or system_reserved.cpu must be set to a non-empty value (e.g. \"200m\")",
 	)
+}
+
+// checkEmptyBlocks reports an error when one of the optional nested blocks is
+// configured with all its attributes null. Such a block would be sent to the
+// API as an empty object, which removes the block: it would then read back as
+// null and the plan would never converge.
+func checkEmptyBlocks(m ResourceNodepoolModel, diags *diag.Diagnostics) {
+	for _, block := range []struct {
+		name string
+		obj  types.Object
+	}{
+		{"cpu_manager", m.CPUManager},
+		{"kube_reserved", m.KubeReserved},
+		{"system_reserved", m.SystemReserved},
+	} {
+		if block.obj.IsNull() || block.obj.IsUnknown() {
+			continue
+		}
+
+		allNull := true
+		for _, attr := range block.obj.Attributes() {
+			if !attr.IsNull() {
+				allNull = false
+				break
+			}
+		}
+
+		if allNull {
+			diags.AddAttributeError(
+				path.Root(block.name),
+				fmt.Sprintf(`the %q block must not be empty`, block.name),
+				fmt.Sprintf(`the %s block must set at least one attribute; an empty block is sent to the API as an empty object and reads back as null, so it would never converge`, block.name),
+			)
+		}
+	}
 }
 
 // vpcRef decodes the "vpc" nested object from a model, nil if it is not set.
@@ -1615,90 +1690,6 @@ func (r *ResourceNodepool) applyNodepoolComputed(
 		obj, d := types.ObjectValueFrom(ctx, kubeletGCAttrTypes(), block)
 		diags.Append(d...)
 		model.KubeletImageGC = obj
-	}
-
-	if model.CPUManager.IsUnknown() {
-		obj, d := sksNodepoolCPUManager(ctx, nodepool.CPUManager)
-		diags.Append(d...)
-		model.CPUManager = obj
-	} else if !model.CPUManager.IsNull() {
-		// The object is configured: fill in any nested attribute left
-		// unknown by a configuration value computed at apply time.
-		var block cpuManagerModel
-		diags.Append(model.CPUManager.As(ctx, &block, basetypes.ObjectAsOptions{})...)
-		if diags.HasError() {
-			return diags
-		}
-
-		if block.Policy.IsUnknown() {
-			block.Policy = types.StringNull()
-			if nodepool.CPUManager != nil {
-				block.Policy = utils.OptionalString(string(nodepool.CPUManager.Policy))
-			}
-		}
-		if block.PolicyOptions.IsUnknown() {
-			block.PolicyOptions = types.SetNull(types.StringType)
-			if nodepool.CPUManager != nil && len(nodepool.CPUManager.PolicyOptions) > 0 {
-				set, d := types.SetValueFrom(ctx, types.StringType, nodepool.CPUManager.PolicyOptions)
-				diags.Append(d...)
-				block.PolicyOptions = set
-			}
-		}
-		if block.ReconcilePeriod.IsUnknown() {
-			block.ReconcilePeriod = types.StringNull()
-			if nodepool.CPUManager != nil {
-				block.ReconcilePeriod = utils.OptionalString(nodepool.CPUManager.ReconcilePeriod)
-			}
-		}
-
-		obj, d := types.ObjectValueFrom(ctx, cpuManagerAttrTypes(), block)
-		diags.Append(d...)
-		model.CPUManager = obj
-	}
-
-	for _, target := range []struct {
-		model *types.Object
-		api   *exoscale.ReservedResources
-	}{
-		{&model.KubeReserved, nodepool.KubeReserved},
-		{&model.SystemReserved, nodepool.SystemReserved},
-	} {
-		if target.model.IsUnknown() {
-			obj, d := sksNodepoolReservedResources(ctx, target.api)
-			diags.Append(d...)
-			*target.model = obj
-		} else if !target.model.IsNull() {
-			// The object is configured: fill in any nested attribute left
-			// unknown by a configuration value computed at apply time.
-			var block reservedResourcesModel
-			diags.Append(target.model.As(ctx, &block, basetypes.ObjectAsOptions{})...)
-			if diags.HasError() {
-				return diags
-			}
-
-			if block.CPU.IsUnknown() {
-				block.CPU = types.StringNull()
-				if target.api != nil {
-					block.CPU = utils.OptionalString(target.api.CPU)
-				}
-			}
-			if block.EphemeralStorage.IsUnknown() {
-				block.EphemeralStorage = types.StringNull()
-				if target.api != nil {
-					block.EphemeralStorage = utils.OptionalString(target.api.EphemeralStorage)
-				}
-			}
-			if block.Memory.IsUnknown() {
-				block.Memory = types.StringNull()
-				if target.api != nil {
-					block.Memory = utils.OptionalString(target.api.Memory)
-				}
-			}
-
-			obj, d := types.ObjectValueFrom(ctx, reservedResourcesAttrTypes(), block)
-			diags.Append(d...)
-			*target.model = obj
-		}
 	}
 
 	return diags

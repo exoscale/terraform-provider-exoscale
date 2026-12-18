@@ -80,7 +80,7 @@ directory for complete configuration examples.
 
 Optional:
 
-- `policy` (String) The CPU management policy used by the kubelet (`static` grants exclusive CPUs to [Guaranteed](https://kubernetes.io/docs/concepts/workloads/pods/pod-qos/) pods requesting integer CPU limits; `none` does not).
+- `policy` (String) The CPU management policy used by the kubelet (`static` grants exclusive CPUs to [Guaranteed](https://kubernetes.io/docs/concepts/workloads/pods/pod-qos/) pods requesting integer CPU limits; `none` does not). The `static` policy requires a CPU reservation in `kube_reserved.cpu` or `system_reserved.cpu`.
 - `policy_options` (Set of String) CPU manager policy options refining the behavior of the `static` policy (only valid with `static`).
 - `reconcile_period` (String) The CPU manager reconcile period used by the kubelet (k8s duration format, e.g. `10s`).
 

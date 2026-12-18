@@ -323,12 +323,20 @@ func TestCheckCPUManagerPolicy(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
-	r := &ResourceNodepool{}
 
-	cpuManager := func(policy string) types.Object {
+	cpuManager := func(policy string, policyOptions ...string) types.Object {
+		var options types.Set
+		if len(policyOptions) == 0 {
+			options = types.SetNull(types.StringType)
+		} else {
+			var diags diag.Diagnostics
+			options, diags = types.SetValueFrom(ctx, types.StringType, policyOptions)
+			require.False(t, diags.HasError())
+		}
+
 		obj, diags := types.ObjectValueFrom(ctx, cpuManagerAttrTypes(), cpuManagerModel{
 			Policy:          types.StringValue(policy),
-			PolicyOptions:   types.SetNull(types.StringType),
+			PolicyOptions:   options,
 			ReconcilePeriod: types.StringNull(),
 		})
 		require.False(t, diags.HasError())
@@ -361,6 +369,11 @@ func TestCheckCPUManagerPolicy(t *testing.T) {
 			cpuManager: cpuManager("none"),
 		},
 		{
+			name:       "none policy with policy options",
+			cpuManager: cpuManager("none", "distribute-cpus-across-numa"),
+			expectErr:  true,
+		},
+		{
 			name:         "static policy with kube_reserved cpu",
 			cpuManager:   cpuManager("static"),
 			kubeReserved: reserved("200m"),
@@ -369,6 +382,11 @@ func TestCheckCPUManagerPolicy(t *testing.T) {
 			name:           "static policy with system_reserved cpu",
 			cpuManager:     cpuManager("static"),
 			systemReserved: reserved("100m"),
+		},
+		{
+			name:         "static policy with policy options and reservation",
+			cpuManager:   cpuManager("static", "full-pcpus-only"),
+			kubeReserved: reserved("200m"),
 		},
 		{
 			name:       "static policy without reservation",
@@ -386,7 +404,7 @@ func TestCheckCPUManagerPolicy(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var diags diag.Diagnostics
-			r.checkCPUManagerPolicy(ctx, ResourceNodepoolModel{
+			checkCPUManagerPolicy(ctx, ResourceNodepoolModel{
 				CPUManager:     tt.cpuManager,
 				KubeReserved:   tt.kubeReserved,
 				SystemReserved: tt.systemReserved,
