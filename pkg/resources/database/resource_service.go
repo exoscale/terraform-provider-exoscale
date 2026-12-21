@@ -246,18 +246,10 @@ func (r *ServiceResource) Configure(ctx context.Context, req resource.ConfigureR
 // updated_at, disk_size, node_cpus, node_memory, nodes and state are
 // different: the API bumps or transitions them as a side effect of any
 // real update (e.g. a plan/tier resize), with no config-driven answer to
-// resolve them to. A Computed attribute that's unconfigured defaults to
-// unknown on every single plan, even when nothing else about the resource
-// is changing - which would make even no-op refreshes report a phantom
-// in-place update. Pinning it unconditionally to the prior state, like
-// stringplanmodifier.UseStateForUnknown does for other attributes, avoids
-// that but causes "provider produced inconsistent result after apply" once
-// a real update legitimately changes one of these (e.g. node_memory/state
-// during a resize, or updated_at whenever ip_filter is genuinely cleared).
-// So they're pinned to their previous values only when nothing else in the
-// resource - including the resolved ip_filter above - is genuinely
-// changing; otherwise they're left unknown so the real post-update values
-// are accepted.
+// resolve them to. Pin them to state only when nothing else is changing,
+// including the resolved ip_filter. Otherwise mark them unknown so the
+// real post-update values are accepted, even when the framework initially
+// saw an unchanged plan and retained the previous values.
 func (r *ServiceResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
 	if req.State.Raw.IsNull() || req.Plan.Raw.IsNull() {
 		// Create or destroy: nothing to reconcile against.
@@ -353,9 +345,14 @@ func (r *ServiceResource) ModifyPlan(ctx context.Context, req resource.ModifyPla
 	normalized.URI = stateData.URI
 
 	if !reflect.DeepEqual(normalized, stateData) {
-		// Something else is genuinely changing (including a real
-		// ip_filter clear resolved above): leave these unknown so the
-		// real update computes fresh values instead of pinning stale ones.
+		// Resolving ip_filter can introduce a change after framework unknown marking.
+		resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("updated_at"), types.StringUnknown())...)
+		resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("disk_size"), types.Int64Unknown())...)
+		resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("node_cpus"), types.Int64Unknown())...)
+		resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("node_memory"), types.Int64Unknown())...)
+		resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("nodes"), types.Int64Unknown())...)
+		resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("state"), types.StringUnknown())...)
+		resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("uri"), types.StringUnknown())...)
 		return
 	}
 
