@@ -37,10 +37,17 @@ resource "exoscale_vpc_route" "my_vpc_route" {
 }
 
 resource "exoscale_vpc_subnet" "my_other_vpc_subnet" {
-  zone       = local.zone
-  vpc_id     = exoscale_vpc.my_vpc.id
-  name       = "my-other-vpc-subnet"
-  ipv4_block = "10.0.1.0/24"
+  zone           = local.zone
+  vpc_id         = exoscale_vpc.my_vpc.id
+  name           = "my-other-vpc-subnet"
+  ipv4_block     = "10.0.1.0/24"
+  zone           = local.zone
+  vpc_id         = exoscale_vpc.my_vpc.id
+  name           = "my-vpc-subnet"
+  description    = "My VPC Subnet"
+  address_family = "dual"
+  ipv4_block     = "10.0.0.0/24"
+  ipv6_block     = "fd00:1::/64"
 }
 
 data "exoscale_template" "my_template" {

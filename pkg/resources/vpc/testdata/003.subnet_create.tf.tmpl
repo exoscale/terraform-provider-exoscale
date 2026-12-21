@@ -4,11 +4,13 @@ resource "exoscale_vpc" "test_vpc" {
 }
 
 resource "exoscale_vpc_subnet" "test_subnet" {
-  zone        = "{{ .Zone }}"
-  vpc_id      = resource.exoscale_vpc.test_vpc.id
-  name        = "terraform-provider-test-subnet-{{ .ID }}"
-  description = "description-test"
-  ipv4_block  = "10.20.0.0/24"
+  zone           = "{{ .Zone }}"
+  vpc_id         = resource.exoscale_vpc.test_vpc.id
+  name           = "terraform-provider-test-subnet-{{ .ID }}"
+  description    = "description-test"
+  address_family = "dual"
+  ipv4_block     = "10.20.0.0/24"
+  ipv6_block     = "fd00:20::/64"
   labels = {
     A = "B"
   }
