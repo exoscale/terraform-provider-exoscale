@@ -4,6 +4,7 @@
 
 BUG FIXES:
 
+- `exoscale_dbaas`: avoid inconsistent results after apply when removing `ip_filter` by marking `updated_at` and other recomputed attributes unknown in the plan.
 - `exoscale_block_storage_volume_snapshot`: a snapshot deleted outside of Terraform is now removed from the state, it used to make every plan fail.
 
 IMPROVEMENTS:

@@ -249,15 +249,9 @@ func TestServiceResourceModifyPlan(t *testing.T) {
 			// that would silently drop the clear, since Terraform would see
 			// zero changes anywhere and never even call Update.
 			t.Run("clear-only ip_filter removal is resolved from config, not pinned", func(t *testing.T) {
-				planAttrs := map[string]tftypes.Value{}
-				maps.Copy(planAttrs, baseAttrs)
-				// Nothing else changes; only ip_filter is omitted.
-				planAttrs["updated_at"] = tftypes.NewValue(tftypes.String, tftypes.UnknownValue)
-
-				planValue := buildObject(planAttrs, map[string]tftypes.Value{
-					"ip_filter": tftypes.NewValue(ipFilterSetType, tftypes.UnknownValue),
-				})
-				configValue := buildObject(planAttrs, map[string]tftypes.Value{})
+				// An unchanged proposed plan skips the framework's unknown marking.
+				planValue := stateValue
+				configValue := buildObject(baseAttrs, map[string]tftypes.Value{})
 
 				req := resource.ModifyPlanRequest{
 					Config: tfsdk.Config{Raw: configValue, Schema: sch},
@@ -279,14 +273,14 @@ func TestServiceResourceModifyPlan(t *testing.T) {
 					t.Errorf("expected %s.ip_filter to resolve to an empty set (the clear), got %v", engine, ipFilter)
 				}
 
-				// Since a real clear is happening, updated_at will really
-				// bump - it must not be pinned to the old value either.
-				var updatedAt types.String
-				if diags := resp.Plan.GetAttribute(ctx, path.Root("updated_at"), &updatedAt); diags.HasError() {
-					t.Fatalf("unexpected diagnostics reading updated_at: %s", diags)
+				var attributes map[string]tftypes.Value
+				if err := resp.Plan.Raw.As(&attributes); err != nil {
+					t.Fatal(err)
 				}
-				if !updatedAt.IsUnknown() {
-					t.Errorf("expected updated_at to remain unknown since clearing %s.ip_filter is a real update, got %q", engine, updatedAt.ValueString())
+				for _, name := range []string{"updated_at", "disk_size", "node_cpus", "node_memory", "nodes", "state", "uri"} {
+					if attributes[name].IsKnown() {
+						t.Errorf("expected %s to become unknown since clearing %s.ip_filter is a real update, got %s", name, engine, attributes[name])
+					}
 				}
 			})
 		})
