@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+FEATURES:
+
+- `exoscale_iam_api_key` resource: new write-only `secret_wo` attribute, to create the API key with a customer-provided secret.
+
 IMPROVEMENTS:
 
 - docs: clearify dbaas opensearch version attribute (#681)
