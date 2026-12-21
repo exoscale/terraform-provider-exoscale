@@ -25,7 +25,16 @@ resource "exoscale_vpc_subnet" "test_b" {
   name       = "terraform-provider-test-b-{{ .ID }}"
   ipv4_block = "10.0.1.0/24"
 }
-
+{{ if .DualSubnet }}
+resource "exoscale_vpc_subnet" "test_dual" {
+  zone           = "{{ .Zone }}"
+  vpc_id         = exoscale_vpc.test_vpc.id
+  name           = "terraform-provider-test-dual-{{ .ID }}"
+  address_family = "dual"
+  ipv4_block     = "10.0.2.0/24"
+  ipv6_block     = "fd00:2::/64"
+}
+{{ end }}
 resource "exoscale_compute_instance" "test_instance" {
   zone        = "{{ .Zone }}"
   name        = "terraform-provider-test-{{ .ID }}"
@@ -44,6 +53,9 @@ resource "exoscale_compute_instance" "test_instance" {
       {
         subnet_id    = exoscale_vpc_subnet.test_{{ .Subnet }}.id
         ipv4_address = "{{ .IP }}"
+{{- if .IPv6 }}
+        ipv6_address = "{{ .IPv6 }}"
+{{- end }}
       },
 {{- end }}
     ]

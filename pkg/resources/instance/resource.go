@@ -411,8 +411,8 @@ func (r *Resource) Schema(ctx context.Context, req resource.SchemaRequest, resp 
 							Required:            true,
 						},
 						"interfaces": schema.ListNestedAttribute{
-							Description:         "The VPC subnets to attach the instance to. The order is strict: inserting, removing or reordering an element detaches every interface from that position on, then attaches them again in the configured order. Attachments made outside of Terraform are planned for removal, except those with a public IPv4 address: these are left alone unless listed here, which makes Terraform manage them (an attachment listed at its current position and IPv4 address is adopted as is). Positions only count the attachments managed by Terraform: unmanaged ones are skipped, so a position may differ from the NIC name on the instance. Attachment changes are not atomic: if an attachment fails, the interfaces detached before it stay detached until the next apply.",
-							MarkdownDescription: "The VPC subnets to attach the instance to. The order is strict: inserting, removing or reordering an element detaches every interface from that position on, then attaches them again in the configured order. Attachments made outside of Terraform are planned for removal, except those with a public IPv4 address: these are left alone unless listed here, which makes Terraform manage them (an attachment listed at its current position and IPv4 address is adopted as is). Positions only count the attachments managed by Terraform: unmanaged ones are skipped, so a position may differ from the NIC name on the instance. Attachment changes are not atomic: if an attachment fails, the interfaces detached before it stay detached until the next apply.",
+							Description:         "The VPC subnets to attach the instance to. The order is strict: inserting, removing or reordering an element detaches every interface from that position on, then attaches them again in the configured order. Attachments made outside of Terraform are planned for removal, except those with a public IPv4 or IPv6 address: these are left alone unless listed here, which makes Terraform manage them (an attachment listed at its current position and addresses is adopted as is). Positions only count the attachments managed by Terraform: unmanaged ones are skipped, so a position may differ from the NIC name on the instance. Attachment changes are not atomic: if an attachment fails, the interfaces detached before it stay detached until the next apply.",
+							MarkdownDescription: "The VPC subnets to attach the instance to. The order is strict: inserting, removing or reordering an element detaches every interface from that position on, then attaches them again in the configured order. Attachments made outside of Terraform are planned for removal, except those with a public IPv4 or IPv6 address: these are left alone unless listed here, which makes Terraform manage them (an attachment listed at its current position and addresses is adopted as is). Positions only count the attachments managed by Terraform: unmanaged ones are skipped, so a position may differ from the NIC name on the instance. Attachment changes are not atomic: if an attachment fails, the interfaces detached before it stay detached until the next apply.",
 							Required:            true,
 							Validators: []validator.List{
 								listvalidator.SizeAtLeast(1),
@@ -429,16 +429,16 @@ func (r *Resource) Schema(ctx context.Context, req resource.SchemaRequest, resp 
 										MarkdownDescription: "The IPv4 address to allocate to the instance in the subnet, or `auto` to let the platform pick one (default: `auto`).",
 										Optional:            true,
 										Computed:            true,
-										Default:             stringdefault.StaticString(vpcIPv4Auto),
+										Default:             stringdefault.StaticString(vpcIPAuto),
 										Validators: []validator.String{
 											stringFuncValidator{
 												description: "The value must be 'auto' or an IPv4 address.",
 												validate: func(v string) error {
-													if v == vpcIPv4Auto {
+													if v == vpcIPAuto {
 														return nil
 													}
 													if ip := net.ParseIP(v); ip == nil || ip.To4() == nil {
-														return fmt.Errorf("expected %q or a valid IPv4 address, got %q", vpcIPv4Auto, v)
+														return fmt.Errorf("expected %q or a valid IPv4 address, got %q", vpcIPAuto, v)
 													}
 													return nil
 												},
@@ -446,8 +446,34 @@ func (r *Resource) Schema(ctx context.Context, req resource.SchemaRequest, resp 
 										},
 									},
 									"ipv4_address_allocated": schema.StringAttribute{
-										Description:         "The IPv4 address allocated to the instance in the subnet.",
-										MarkdownDescription: "The IPv4 address allocated to the instance in the subnet.",
+										Description:         "The IPv4 address allocated to the instance in the subnet (null if the subnet has no IPv4 block).",
+										MarkdownDescription: "The IPv4 address allocated to the instance in the subnet (null if the subnet has no IPv4 block).",
+										Computed:            true,
+									},
+									"ipv6_address": schema.StringAttribute{
+										Description:         "The IPv6 address to allocate to the instance in the subnet, or 'auto' to let the platform pick one (default: 'auto'). Only applies to subnets with an IPv6 block ('inet6' or 'dual' address family).",
+										MarkdownDescription: "The IPv6 address to allocate to the instance in the subnet, or `auto` to let the platform pick one (default: `auto`). Only applies to subnets with an IPv6 block (`inet6` or `dual` address family).",
+										Optional:            true,
+										Computed:            true,
+										Default:             stringdefault.StaticString(vpcIPAuto),
+										Validators: []validator.String{
+											stringFuncValidator{
+												description: "The value must be 'auto' or an IPv6 address.",
+												validate: func(v string) error {
+													if v == vpcIPAuto {
+														return nil
+													}
+													if ip := net.ParseIP(v); ip == nil || ip.To4() != nil {
+														return fmt.Errorf("expected %q or a valid IPv6 address, got %q", vpcIPAuto, v)
+													}
+													return nil
+												},
+											},
+										},
+									},
+									"ipv6_address_allocated": schema.StringAttribute{
+										Description:         "The IPv6 address allocated to the instance in the subnet (null if the subnet has no IPv6 block).",
+										MarkdownDescription: "The IPv6 address allocated to the instance in the subnet (null if the subnet has no IPv6 block).",
 										Computed:            true,
 									},
 								},
@@ -595,8 +621,8 @@ func (r *Resource) ModifyPlan(ctx context.Context, req resource.ModifyPlanReques
 // missing from the state, which may be attachments to adopt; it returns nil
 // otherwise, sparing an API call.
 func (r *Resource) instanceForVPCAdoption(ctx context.Context, plan, state *ResourceModel) (*exoscale.Instance, diag.Diagnostics) {
-	_, planned, diags := vpcInterfaces(ctx, plan.VPC)
-	_, current, dg := vpcInterfaces(ctx, state.VPC)
+	_, planned, diags := decodeVPCBlock(ctx, plan.VPC)
+	_, current, dg := decodeVPCBlock(ctx, state.VPC)
 	diags.Append(dg...)
 	if diags.HasError() || r.client == nil {
 		return nil, diags
@@ -1252,10 +1278,13 @@ func nullUnknown(ctx context.Context, model ResourceModel) *ResourceModel {
 	}
 	model.NetworkInterface, _ = networkInterfaceSet(ctx, nifs)
 
-	if vpc, ifaces, _ := vpcInterfaces(ctx, model.VPC); vpc != nil {
+	if vpc, ifaces, _ := decodeVPCBlock(ctx, model.VPC); vpc != nil {
 		for i := range ifaces {
 			if ifaces[i].IPv4AddressAllocated.IsUnknown() {
 				ifaces[i].IPv4AddressAllocated = types.StringNull()
+			}
+			if ifaces[i].IPv6AddressAllocated.IsUnknown() {
+				ifaces[i].IPv6AddressAllocated = types.StringNull()
 			}
 		}
 		model.VPC, _ = vpcList(ctx, vpc.ID, ifaces)
