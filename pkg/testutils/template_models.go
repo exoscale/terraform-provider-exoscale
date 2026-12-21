@@ -60,6 +60,7 @@ type ResourceIAMRole struct {
 type ResourceAPIKeyModel struct {
 	ResourceName string
 
-	Name   string
-	RoleID string
+	Name     string
+	RoleID   string
+	SecretWO string
 }

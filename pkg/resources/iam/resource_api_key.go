@@ -45,6 +45,8 @@ type ResourceAPIKeyModel struct {
 	Name   types.String `tfsdk:"name"`
 	Secret types.String `tfsdk:"secret"`
 
+	SecretWO types.String `tfsdk:"secret_wo"`
+
 	RoleID types.String `tfsdk:"role_id"`
 
 	Timeouts timeouts.Value `tfsdk:"timeouts"`
@@ -81,9 +83,15 @@ func (r *ResourceAPIKey) Schema(ctx context.Context, req resource.SchemaRequest,
 				Computed:            true,
 			},
 			"secret": schema.StringAttribute{
-				MarkdownDescription: "Secret for the IAM API Key.",
+				MarkdownDescription: "Secret for the IAM API Key. Set only when the API generated the secret, i.e. `secret_wo` was not provided. Stays null after an import.",
 				Computed:            true,
 				Sensitive:           true,
+			},
+			"secret_wo": schema.StringAttribute{
+				MarkdownDescription: "Optional customer-provided secret for the IAM API key. When set, the key is created with this secret, which is never returned by the API nor stored in the Terraform state (`secret` stays null). When unset, the API generates the secret (see `secret`). Write-only: it requires Terraform 1.11 or later (OpenTofu 1.11+).",
+				Optional:            true,
+				Sensitive:           true,
+				WriteOnly:           true,
 			},
 		},
 		Blocks: map[string]schema.Block{
@@ -104,16 +112,19 @@ func (r *ResourceAPIKey) Configure(ctx context.Context, req resource.ConfigureRe
 }
 
 func (r *ResourceAPIKey) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
-	var data ResourceAPIKeyModel
+	var plan ResourceAPIKeyModel
 
 	// Read Terraform plan data into the model
-	resp.Diagnostics.Append(req.Plan.Get(ctx, &data)...)
+	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	// Write-only attributes are only available in the config.
+	var data ResourceAPIKeyModel
+	resp.Diagnostics.Append(req.Config.Get(ctx, &data)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 
 	// Set timeout
-	t, diags := data.Timeouts.Create(ctx, config.DefaultTimeout)
+	t, diags := plan.Timeouts.Create(ctx, config.DefaultTimeout)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -124,8 +135,15 @@ func (r *ResourceAPIKey) Create(ctx context.Context, req resource.CreateRequest,
 	ctx = exoapi.WithEndpoint(ctx, exoapi.NewReqEndpoint(r.env, config.DefaultZone))
 
 	key := exoscale.APIKey{
-		Name:   data.Name.ValueStringPointer(),
-		RoleID: data.RoleID.ValueStringPointer(),
+		Name:   plan.Name.ValueStringPointer(),
+		RoleID: plan.RoleID.ValueStringPointer(),
+	}
+
+	// A customer-provided secret replaces the API-generated one and is never stored in the state.
+	secretWO := !data.SecretWO.IsNull() && !data.SecretWO.IsUnknown() && data.SecretWO.ValueString() != ""
+	if secretWO {
+		secret := data.SecretWO.ValueString()
+		key.Secret = &secret
 	}
 
 	newKey, secret, err := r.client.CreateAPIKey(ctx, config.DefaultZone, &key)
@@ -137,20 +155,26 @@ func (r *ResourceAPIKey) Create(ctx context.Context, req resource.CreateRequest,
 		return
 	}
 
-	data.ID = types.StringPointerValue(newKey.Key)
-	data.Secret = types.StringValue(secret)
+	plan.ID = types.StringPointerValue(newKey.Key)
+	if secretWO {
+		// The secret was provided by the customer: it is never returned by the API
+		// and must not end up in the state, so keep the computed attribute null.
+		plan.Secret = types.StringNull()
+	} else {
+		plan.Secret = types.StringValue(secret)
+	}
 
 	// Read created policy
-	r.read(ctx, &resp.Diagnostics, &data)
+	r.read(ctx, &resp.Diagnostics, &plan)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 
 	// Save data into Terraform state
-	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
+	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 
 	tflog.Trace(ctx, "resource created", map[string]any{
-		"id": data.ID,
+		"id": plan.ID,
 	})
 }
 
@@ -279,6 +303,8 @@ func (r *ResourceAPIKey) read(
 	data.Key = types.StringPointerValue(apiKey.Key)
 	data.Name = types.StringPointerValue(apiKey.Name)
 	data.RoleID = types.StringPointerValue(apiKey.RoleID)
+	// A customer-provided secret is write-only: it is never returned by the API and must never be stored.
+	data.SecretWO = types.StringNull()
 
 	return false
 }
