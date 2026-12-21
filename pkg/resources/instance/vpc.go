@@ -16,8 +16,9 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 )
 
-// vpcIPv4Auto lets the platform pick the IPv4 address of a VPC interface.
-const vpcIPv4Auto = "auto"
+// vpcIPAuto lets the platform pick the IPv4 (or IPv6) address of a VPC
+// interface.
+const vpcIPAuto = "auto"
 
 // VPCModel maps the `vpc` block of exoscale_compute_instance.
 type VPCModel struct {
@@ -38,6 +39,8 @@ type VPCInterfaceModel struct {
 	SubnetID             types.String `tfsdk:"subnet_id"`
 	IPv4Address          types.String `tfsdk:"ipv4_address"`
 	IPv4AddressAllocated types.String `tfsdk:"ipv4_address_allocated"`
+	IPv6Address          types.String `tfsdk:"ipv6_address"`
+	IPv6AddressAllocated types.String `tfsdk:"ipv6_address_allocated"`
 }
 
 // Types returns nested data model types to be used for conversion.
@@ -46,6 +49,8 @@ func (m VPCInterfaceModel) Types() map[string]attr.Type {
 		"subnet_id":              types.StringType,
 		"ipv4_address":           types.StringType,
 		"ipv4_address_allocated": types.StringType,
+		"ipv6_address":           types.StringType,
+		"ipv6_address_allocated": types.StringType,
 	}
 }
 
@@ -54,19 +59,78 @@ var (
 	vpcInterfaceType = types.ObjectType{AttrTypes: VPCInterfaceModel{}.Types()}
 )
 
-// requestedIPv4 returns the IPv4 address to request when attaching the
-// interface, nil letting the platform pick one.
-func (m VPCInterfaceModel) requestedIPv4() net.IP {
-	if m.IPv4Address.ValueString() == vpcIPv4Auto {
+// requestedIP returns the address to request when attaching an interface,
+// nil letting the platform pick one (or none, if the subnet has no block of
+// that address family).
+func requestedIP(address types.String) net.IP {
+	if address.IsNull() || address.IsUnknown() || address.ValueString() == vpcIPAuto {
 		return nil
 	}
 
-	return net.ParseIP(m.IPv4Address.ValueString())
+	return net.ParseIP(address.ValueString())
 }
 
-// vpcInterfaces decodes the `vpc` block: nil when there is none (or it is not
+// requestedIPv4 returns the IPv4 address to request when attaching the
+// interface, nil letting the platform pick one.
+func (m VPCInterfaceModel) requestedIPv4() net.IP {
+	return requestedIP(m.IPv4Address)
+}
+
+// requestedIPv6 returns the IPv6 address to request when attaching the
+// interface, nil letting the platform pick one.
+func (m VPCInterfaceModel) requestedIPv6() net.IP {
+	return requestedIP(m.IPv6Address)
+}
+
+// ipValue returns the (canonical) string value of an address allocated by
+// the API, null if there is none.
+func ipValue(ip net.IP) types.String {
+	if ip == nil {
+		return types.StringNull()
+	}
+
+	return types.StringValue(ip.String())
+}
+
+// ipOrAuto returns the address value describing an allocated address: the
+// address itself, or "auto" when none is allocated.
+func ipOrAuto(ip net.IP) types.String {
+	if ip == nil {
+		return types.StringValue(vpcIPAuto)
+	}
+
+	return types.StringValue(ip.String())
+}
+
+// canonicalIP returns the canonical form of a configured address (e.g.
+// "fd00::1" for "fd00:0::0001"), so that it compares with the API ones.
+func canonicalIP(address types.String) types.String {
+	if ip := requestedIP(address); ip != nil {
+		return types.StringValue(ip.String())
+	}
+
+	return address
+}
+
+// addressUnchanged tells whether the planned address describes the
+// allocated one: the platform picks it ("auto", or null for an address
+// unknown to the prior provider versions), or it is the same address.
+func addressUnchanged(planned, allocated types.String) bool {
+	if planned.IsUnknown() {
+		return false
+	}
+	if planned.IsNull() || planned.ValueString() == vpcIPAuto {
+		return true
+	}
+
+	ip := net.ParseIP(planned.ValueString())
+
+	return ip != nil && ip.Equal(net.ParseIP(allocated.ValueString()))
+}
+
+// decodeVPCBlock decodes the `vpc` block: nil when there is none (or it is not
 // known yet).
-func vpcInterfaces(ctx context.Context, list types.List) (*VPCModel, []VPCInterfaceModel, diag.Diagnostics) {
+func decodeVPCBlock(ctx context.Context, list types.List) (*VPCModel, []VPCInterfaceModel, diag.Diagnostics) {
 	var diags diag.Diagnostics
 
 	if list.Length(basetypes.CollectionLengthOptions{
@@ -117,16 +181,15 @@ func vpcList(ctx context.Context, vpcID types.String, ifaces []VPCInterfaceModel
 }
 
 // vpcInterfaceUnchanged tells whether the planned interface leaves the current
-// one as is: same subnet, and same IPv4 address unless the platform picks it.
+// one as is: same subnet, and same IPv4 and IPv6 addresses unless the platform
+// picks them.
 func vpcInterfaceUnchanged(current, planned VPCInterfaceModel) bool {
-	if planned.SubnetID.IsUnknown() || planned.IPv4Address.IsUnknown() ||
-		!planned.SubnetID.Equal(current.SubnetID) {
+	if planned.SubnetID.IsUnknown() || !planned.SubnetID.Equal(current.SubnetID) {
 		return false
 	}
 
-	ip := planned.IPv4Address.ValueString()
-
-	return ip == vpcIPv4Auto || ip == current.IPv4AddressAllocated.ValueString()
+	return addressUnchanged(planned.IPv4Address, current.IPv4AddressAllocated) &&
+		addressUnchanged(planned.IPv6Address, current.IPv6AddressAllocated)
 }
 
 // keptVPCInterfaces returns how many of the current interfaces are kept as
@@ -169,14 +232,27 @@ func describeVPCChanges(kept int, detach, attach []VPCInterfaceModel) string {
 		return ""
 	}
 
-	ipv4 := func(m VPCInterfaceModel) string {
-		if v := m.IPv4AddressAllocated; !v.IsNull() && !v.IsUnknown() && v.ValueString() != "" {
+	address := func(requested, allocated types.String) string {
+		if v := allocated; !v.IsNull() && !v.IsUnknown() && v.ValueString() != "" {
 			return v.ValueString()
 		}
-		if v := m.IPv4Address; !v.IsUnknown() && v.ValueString() != vpcIPv4Auto {
+		if v := requested; !v.IsNull() && !v.IsUnknown() && v.ValueString() != vpcIPAuto {
 			return v.ValueString()
 		}
-		return "auto"
+		return vpcIPAuto
+	}
+	// The IPv6 address is only mentioned when there is one (or one is
+	// requested), most subnets having no IPv6 block. Likewise, the IPv4 one is
+	// left out when the interface is known to only have an IPv6 address.
+	addresses := func(m VPCInterfaceModel) string {
+		ipv4 := address(m.IPv4Address, m.IPv4AddressAllocated)
+		if ipv6 := address(m.IPv6Address, m.IPv6AddressAllocated); ipv6 != vpcIPAuto {
+			if ipv4 == vpcIPAuto && !m.IPv4AddressAllocated.IsUnknown() {
+				return ipv6
+			}
+			return ipv4 + ", " + ipv6
+		}
+		return ipv4
 	}
 
 	reattached := map[string]bool{}
@@ -191,7 +267,7 @@ func describeVPCChanges(kept int, detach, attach []VPCInterfaceModel) string {
 	var lines []string
 	for _, d := range detach {
 		if !reattached[d.SubnetID.ValueString()] {
-			lines = append(lines, fmt.Sprintf("detach subnet %s (%s)", d.SubnetID.ValueString(), ipv4(d)))
+			lines = append(lines, fmt.Sprintf("detach subnet %s (%s)", d.SubnetID.ValueString(), addresses(d)))
 		}
 	}
 	for i, a := range attach {
@@ -201,7 +277,7 @@ func describeVPCChanges(kept int, detach, attach []VPCInterfaceModel) string {
 		}
 		lines = append(lines, fmt.Sprintf(
 			"%s subnet %s as interfaces[%d] (%s)",
-			verb, a.SubnetID.ValueString(), kept+i, ipv4(a),
+			verb, a.SubnetID.ValueString(), kept+i, addresses(a),
 		))
 	}
 
@@ -209,13 +285,15 @@ func describeVPCChanges(kept int, detach, attach []VPCInterfaceModel) string {
 		strings.Join(lines, "\n  - ")
 }
 
-// isPublicAttachment tells whether an attachment has a public IPv4 address.
+// isPublicAttachment tells whether an attachment has a public IPv4 or IPv6
+// address.
 func isPublicAttachment(subnet exoscale.InstanceVpcSubnets) bool {
-	// The not-nil check is needed because net.IP(nil).IsPrivate()
+	// The not-nil checks are needed because net.IP(nil).IsPrivate()
 	// would just return false. An attachment without an IP is
 	// an API bug and therefore should not be skipped and appear
 	// to the user.
-	return subnet.Ipv4 != nil && !subnet.Ipv4.IsPrivate()
+	return (subnet.Ipv4 != nil && !subnet.Ipv4.IsPrivate()) ||
+		(subnet.Ipv6 != nil && !subnet.Ipv6.IsPrivate())
 }
 
 // vpcInterfacesFromAPI returns the VPC ID and the subnet attachments of the
@@ -253,26 +331,34 @@ func hasSubnet(ifaces ...[]VPCInterfaceModel) func(string) bool {
 	}
 }
 
-// interfacesFromAPI converts API attachments to interfaces. The IPv4
-// address of the matching prior interface is kept as long as it still
-// describes the attachment (e.g. "auto"), the allocated one is used otherwise.
+// interfacesFromAPI converts API attachments to interfaces. The IPv4 and
+// IPv6 addresses of the matching prior interface are kept as long as they
+// still describe the attachment (e.g. "auto"), the allocated ones (or "auto"
+// when the subnet has no block of that address family) are used otherwise.
 func interfacesFromAPI(subnets []exoscale.InstanceVpcSubnets, prior []VPCInterfaceModel) []VPCInterfaceModel {
+	// A null prior address comes from a state written before the attribute
+	// existed: no address was requested.
+	priorAddress := func(v types.String) types.String {
+		if v.IsNull() {
+			return types.StringValue(vpcIPAuto)
+		}
+		return v
+	}
+
 	ifaces := make([]VPCInterfaceModel, len(subnets))
 	for i, subnet := range subnets {
-		allocated := ""
-		if subnet.Ipv4 != nil {
-			allocated = subnet.Ipv4.String()
-		}
-
 		ifaces[i] = VPCInterfaceModel{
 			SubnetID:             types.StringValue(subnet.ID.String()),
-			IPv4Address:          types.StringValue(allocated),
-			IPv4AddressAllocated: types.StringValue(allocated),
+			IPv4Address:          ipOrAuto(subnet.Ipv4),
+			IPv4AddressAllocated: ipValue(subnet.Ipv4),
+			IPv6Address:          ipOrAuto(subnet.Ipv6),
+			IPv6AddressAllocated: ipValue(subnet.Ipv6),
 		}
 
 		for _, p := range prior {
 			if vpcInterfaceUnchanged(ifaces[i], p) {
-				ifaces[i].IPv4Address = p.IPv4Address
+				ifaces[i].IPv4Address = priorAddress(p.IPv4Address)
+				ifaces[i].IPv6Address = priorAddress(p.IPv6Address)
 				break
 			}
 		}
@@ -303,9 +389,9 @@ func currentVPCInterfaces(
 }
 
 // refreshVPC sets the `vpc` block of the model from the API. The configured
-// IPv4 address is kept as long as it still describes the attachment.
+// IP addresses are kept as long as they still describe the attachment.
 func refreshVPC(ctx context.Context, model *ResourceModel, instance *exoscale.Instance) diag.Diagnostics {
-	_, current, diags := vpcInterfaces(ctx, model.VPC)
+	_, current, diags := decodeVPCBlock(ctx, model.VPC)
 	if diags.HasError() {
 		return diags
 	}
@@ -329,25 +415,34 @@ func refreshVPC(ctx context.Context, model *ResourceModel, instance *exoscale.In
 	return diags
 }
 
-// applyVPCComputed fills in the allocated IPv4 addresses left unknown by the
-// plan.
+// applyVPCComputed fills in the allocated IPv4 and IPv6 addresses left
+// unknown by the plan.
 func applyVPCComputed(ctx context.Context, model *ResourceModel, instance *exoscale.Instance) diag.Diagnostics {
-	vpc, planned, diags := vpcInterfaces(ctx, model.VPC)
+	vpc, planned, diags := decodeVPCBlock(ctx, model.VPC)
 	if diags.HasError() || vpc == nil {
 		return diags
 	}
 
 	_, subnets := vpcInterfacesFromAPI(instance, func(string) bool { return true })
 	for i := range planned {
-		if !planned[i].IPv4AddressAllocated.IsUnknown() {
-			continue
+		var attached *exoscale.InstanceVpcSubnets
+		for j := range subnets {
+			if subnets[j].ID.String() == planned[i].SubnetID.ValueString() {
+				attached = &subnets[j]
+				break
+			}
 		}
 
-		planned[i].IPv4AddressAllocated = types.StringNull()
-		for _, subnet := range subnets {
-			if subnet.ID.String() == planned[i].SubnetID.ValueString() && subnet.Ipv4 != nil {
-				planned[i].IPv4AddressAllocated = types.StringValue(subnet.Ipv4.String())
-				break
+		if planned[i].IPv4AddressAllocated.IsUnknown() {
+			planned[i].IPv4AddressAllocated = types.StringNull()
+			if attached != nil {
+				planned[i].IPv4AddressAllocated = ipValue(attached.Ipv4)
+			}
+		}
+		if planned[i].IPv6AddressAllocated.IsUnknown() {
+			planned[i].IPv6AddressAllocated = types.StringNull()
+			if attached != nil {
+				planned[i].IPv6AddressAllocated = ipValue(attached.Ipv6)
 			}
 		}
 	}
@@ -357,7 +452,7 @@ func applyVPCComputed(ctx context.Context, model *ResourceModel, instance *exosc
 	return diags
 }
 
-// planVPC fills in the allocated IPv4 addresses known at plan time, and
+// planVPC fills in the allocated IPv4 and IPv6 addresses known at plan time, and
 // returns a description of the attachment changes. instance is only needed
 // (non-nil) when the plan adopts attachments missing from the state.
 func planVPC(ctx context.Context, plan, state *ResourceModel, instance *exoscale.Instance) (string, diag.Diagnostics) {
@@ -365,8 +460,8 @@ func planVPC(ctx context.Context, plan, state *ResourceModel, instance *exoscale
 		return "", nil
 	}
 
-	plannedVPC, planned, diags := vpcInterfaces(ctx, plan.VPC)
-	stateVPC, stateIfaces, dg := vpcInterfaces(ctx, state.VPC)
+	plannedVPC, planned, diags := decodeVPCBlock(ctx, plan.VPC)
+	stateVPC, stateIfaces, dg := decodeVPCBlock(ctx, state.VPC)
 	diags.Append(dg...)
 	if diags.HasError() {
 		return "", diags
@@ -376,15 +471,23 @@ func planVPC(ctx context.Context, plan, state *ResourceModel, instance *exoscale
 	kept, detach, attach := vpcChanges(currentVPC, current, plannedVPC, planned)
 
 	if plannedVPC != nil && !plannedVPC.Interfaces.IsUnknown() {
-		for i := range planned {
-			switch ip := planned[i].IPv4Address; {
+		allocated := func(i int, requested, current types.String) types.String {
+			switch {
 			case i < kept:
-				planned[i].IPv4AddressAllocated = current[i].IPv4AddressAllocated
-			case !ip.IsUnknown() && !ip.IsNull() && ip.ValueString() != vpcIPv4Auto:
-				planned[i].IPv4AddressAllocated = ip
+				return current
+			case requestedIP(requested) != nil:
+				return canonicalIP(requested)
 			default:
-				planned[i].IPv4AddressAllocated = types.StringUnknown()
+				return types.StringUnknown()
 			}
+		}
+		for i := range planned {
+			var currentIPv4, currentIPv6 types.String
+			if i < kept {
+				currentIPv4, currentIPv6 = current[i].IPv4AddressAllocated, current[i].IPv6AddressAllocated
+			}
+			planned[i].IPv4AddressAllocated = allocated(i, planned[i].IPv4Address, currentIPv4)
+			planned[i].IPv6AddressAllocated = allocated(i, planned[i].IPv6Address, currentIPv6)
 		}
 
 		plan.VPC, dg = vpcList(ctx, plannedVPC.ID, planned)
@@ -403,8 +506,8 @@ func updateVPC(
 	instance *exoscale.Instance,
 	plan, state *ResourceModel,
 ) diag.Diagnostics {
-	plannedVPC, planned, diags := vpcInterfaces(ctx, plan.VPC)
-	stateVPC, stateIfaces, dg := vpcInterfaces(ctx, state.VPC)
+	plannedVPC, planned, diags := decodeVPCBlock(ctx, plan.VPC)
+	stateVPC, stateIfaces, dg := decodeVPCBlock(ctx, state.VPC)
 	diags.Append(dg...)
 	if diags.HasError() {
 		return diags
@@ -436,6 +539,7 @@ func updateVPC(
 			exoscale.AttachInstanceToSubnetRequest{
 				Instance: &exoscale.InstanceRef{ID: instance.ID},
 				Ipv4:     iface.requestedIPv4(),
+				Ipv6:     iface.requestedIPv6(),
 			},
 		))
 		if err != nil {
@@ -450,7 +554,7 @@ func updateVPC(
 // createInstanceRequestVpc returns the VPC attachments to request at the instance
 // creation, nil if there are none.
 func createInstanceRequestVpc(ctx context.Context, model *ResourceModel) (*exoscale.CreateInstanceRequestVpc, diag.Diagnostics) {
-	vpc, ifaces, diags := vpcInterfaces(ctx, model.VPC)
+	vpc, ifaces, diags := decodeVPCBlock(ctx, model.VPC)
 	if diags.HasError() || vpc == nil {
 		return nil, diags
 	}
@@ -463,6 +567,7 @@ func createInstanceRequestVpc(ctx context.Context, model *ResourceModel) (*exosc
 		request.Subnets[i] = exoscale.CreateInstanceRequestVpcSubnets{
 			ID:   exoscale.UUID(iface.SubnetID.ValueString()),
 			Ipv4: iface.requestedIPv4(),
+			Ipv6: iface.requestedIPv6(),
 		}
 	}
 

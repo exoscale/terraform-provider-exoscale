@@ -113,7 +113,7 @@ Optional:
 Required:
 
 - `id` (String) The [exoscale_vpc](./vpc.md) (ID) the subnets belong to. An instance may only be attached to one VPC, thus changing it detaches the instance from every subnet of the previous VPC.
-- `interfaces` (Attributes List) The VPC subnets to attach the instance to. The order is strict: inserting, removing or reordering an element detaches every interface from that position on, then attaches them again in the configured order. Attachments made outside of Terraform are planned for removal, except those with a public IPv4 address: these are left alone unless listed here, which makes Terraform manage them (an attachment listed at its current position and IPv4 address is adopted as is). Positions only count the attachments managed by Terraform: unmanaged ones are skipped, so a position may differ from the NIC name on the instance. Attachment changes are not atomic: if an attachment fails, the interfaces detached before it stay detached until the next apply. (see [below for nested schema](#nestedatt--vpc--interfaces))
+- `interfaces` (Attributes List) The VPC subnets to attach the instance to. The order is strict: inserting, removing or reordering an element detaches every interface from that position on, then attaches them again in the configured order. Attachments made outside of Terraform are planned for removal, except those with a public IPv4 or IPv6 address: these are left alone unless listed here, which makes Terraform manage them (an attachment listed at its current position and addresses is adopted as is). Positions only count the attachments managed by Terraform: unmanaged ones are skipped, so a position may differ from the NIC name on the instance. Attachment changes are not atomic: if an attachment fails, the interfaces detached before it stay detached until the next apply. (see [below for nested schema](#nestedatt--vpc--interfaces))
 
 <a id="nestedatt--vpc--interfaces"></a>
 ### Nested Schema for `vpc.interfaces`
@@ -125,10 +125,12 @@ Required:
 Optional:
 
 - `ipv4_address` (String) The IPv4 address to allocate to the instance in the subnet, or `auto` to let the platform pick one (default: `auto`).
+- `ipv6_address` (String) The IPv6 address to allocate to the instance in the subnet, or `auto` to let the platform pick one (default: `auto`). Only applies to subnets with an IPv6 block (`inet6` or `dual` address family).
 
 Read-Only:
 
-- `ipv4_address_allocated` (String) The IPv4 address allocated to the instance in the subnet.
+- `ipv4_address_allocated` (String) The IPv4 address allocated to the instance in the subnet (null if the subnet has no IPv4 block).
+- `ipv6_address_allocated` (String) The IPv6 address allocated to the instance in the subnet (null if the subnet has no IPv6 block).
 
 -> The symbol ❗ in an attribute indicates that modifying it, will force the creation of a new resource.
 

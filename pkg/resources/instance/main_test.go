@@ -20,6 +20,7 @@ func TestInstance(t *testing.T) {
 	t.Run("Resource/ManagedNetworkInterface", testResourceManagedNetworkInterface)
 	t.Run("Resource/SSHKeys", testResourceSSHKeys)
 	t.Run("Resource/VPC", testResourceVPC)
+	t.Run("Resource/VPCIPv6", testResourceVPCIPv6)
 	t.Run("DestroyProtection/ExplicitValue", testExplicitDestroyProtection)
 	t.Run("DestroyProtection/DefaultValue", testDefaultDestroyProtection)
 }

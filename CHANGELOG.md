@@ -9,6 +9,7 @@ BUG FIXES:
 FEATURES:
 
 - `exoscale_vpc_subnet`: IPv6 support, with the `inet6` and `dual` address families and the new `ipv6_block` attribute; `ipv4_block` is now only required for `inet4` and `dual` subnets. The data source exposes `ipv6_block` too.
+- `exoscale_compute_instance`: `vpc.interfaces` IPv6 support, with the new `ipv6_address` (default: `auto`) and `ipv6_address_allocated` attributes. Attachments with a public IPv6 address are left alone like those with a public IPv4 address.
 
 IMPROVEMENTS:
 
