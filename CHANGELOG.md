@@ -6,6 +6,7 @@ IMPROVEMENTS:
 
 - docs: clearify dbaas opensearch version attribute (#681)
 - Local acceptance testing made more flexible
+- `exoscale_iam_api_key` resource: migrate to egoscale v3.
 
 BREAKING CHANGES:
 
