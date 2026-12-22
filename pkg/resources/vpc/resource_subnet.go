@@ -84,24 +84,29 @@ func (r *ResourceSubnet) Schema(ctx context.Context, req resource.SchemaRequest,
 				MarkdownDescription: "A free-form text describing the Subnet.",
 			},
 			"ipv4_block": schema.StringAttribute{
-				Required:            true,
-				Description:         "❗ The Subnet IPv4 CIDR (e.g. `10.0.0.0/24`).",
-				MarkdownDescription: "❗ The Subnet IPv4 CIDR (e.g. `10.0.0.0/24`).",
+				Optional:            true,
+				Description:         "❗ The Subnet IPv4 CIDR (e.g. `10.0.0.0/24`). Required when the address_family is set to `inet4` or `dual`.",
+				MarkdownDescription: "❗ The Subnet IPv4 CIDR (e.g. `10.0.0.0/24`). Required when the address_family is set to `inet4` or `dual`.",
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.RequiresReplace(),
+				},
+			},
+			"ipv6_block": schema.StringAttribute{
+				Optional:            true,
+				Description:         "❗ The Subnet IPv6 CIDR (e.g. `fd00:1::/64`). Required when the address_family is set to `inet6` or `dual`.",
+				MarkdownDescription: "❗ The Subnet IPv6 CIDR (e.g. `fd00:1::/64`). Required when the address_family is set to `inet6` or `dual`.",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.RequiresReplace(),
 				},
 			},
 			"address_family": schema.StringAttribute{
-				Description:         "❗ The Subnet address family. Currently only `inet4` is supported.",
-				MarkdownDescription: "❗ The Subnet address family. Currently only `inet4` is supported.",
+				Description:         "❗ The Subnet address family: `inet4` (default), `inet6` or `dual` (IPv4 and IPv6).",
+				MarkdownDescription: "❗ The Subnet address family: `inet4` (default), `inet6` or `dual` (IPv4 and IPv6).",
 				Optional:            true,
 				Computed:            true,
 				Default:             stringdefault.StaticString(string(exoscale.CreateSubnetRequestAddressfamilyInet4)),
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.RequiresReplace(),
-				},
-				Validators: []validator.String{
-					stringvalidator.OneOf(string(exoscale.CreateSubnetRequestAddressfamilyInet4)),
 				},
 			},
 			"address_space": schema.StringAttribute{
@@ -137,6 +142,7 @@ type ResourceSubnetModel struct {
 	Name          types.String `tfsdk:"name"`
 	Description   types.String `tfsdk:"description"`
 	IPv4Block     types.String `tfsdk:"ipv4_block"`
+	IPv6Block     types.String `tfsdk:"ipv6_block"`
 	AddressFamily types.String `tfsdk:"address_family"`
 	AddressSpace  types.String `tfsdk:"address_space"`
 	Labels        types.Map    `tfsdk:"labels"`
@@ -187,6 +193,7 @@ func (r *ResourceSubnet) Create(ctx context.Context, req resource.CreateRequest,
 		Name:          plan.Name.ValueString(),
 		Description:   plan.Description.ValueString(),
 		Ipv4Block:     plan.IPv4Block.ValueString(),
+		Ipv6Block:     plan.IPv6Block.ValueString(),
 		AddressSpace:  exoscale.CreateSubnetRequestAddressSpace(plan.AddressSpace.ValueString()),
 		Addressfamily: exoscale.CreateSubnetRequestAddressfamily(plan.AddressFamily.ValueString()),
 	}
@@ -215,7 +222,8 @@ func (r *ResourceSubnet) Create(ctx context.Context, req resource.CreateRequest,
 	}
 
 	plan.ID = types.StringValue(subnet.ID.String())
-	plan.IPv4Block = types.StringValue(string(subnet.Ipv4Block))
+	plan.IPv4Block = optionalStringValue(subnet.Ipv4Block)
+	plan.IPv6Block = optionalStringValue(subnet.Ipv6Block)
 	plan.AddressFamily = types.StringValue(string(subnet.Addressfamily))
 	plan.AddressSpace = types.StringValue(string(subnet.AddressSpace))
 
@@ -284,7 +292,8 @@ func (r *ResourceSubnet) Read(ctx context.Context, req resource.ReadRequest, res
 		Zone:          state.Zone,
 		Name:          types.StringValue(subnet.Name),
 		Description:   optionalStringValue(subnet.Description),
-		IPv4Block:     types.StringValue(string(subnet.Ipv4Block)),
+		IPv4Block:     optionalStringValue(subnet.Ipv4Block),
+		IPv6Block:     optionalStringValue(subnet.Ipv6Block),
 		AddressFamily: types.StringValue(string(subnet.Addressfamily)),
 		AddressSpace:  types.StringValue(string(subnet.AddressSpace)),
 		Timeouts:      state.Timeouts,

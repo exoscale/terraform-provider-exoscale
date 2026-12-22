@@ -6,6 +6,10 @@ BUG FIXES:
 
 - `exoscale_block_storage_volume_snapshot`: a snapshot deleted outside of Terraform is now removed from the state, it used to make every plan fail.
 
+FEATURES:
+
+- `exoscale_vpc_subnet`: IPv6 support, with the `inet6` and `dual` address families and the new `ipv6_block` attribute; `ipv4_block` is now only required for `inet4` and `dual` subnets. The data source exposes `ipv6_block` too.
+
 IMPROVEMENTS:
 
 - docs: clearify dbaas opensearch version attribute (#681)

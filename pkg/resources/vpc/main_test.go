@@ -2,6 +2,7 @@ package vpc_test
 
 import (
 	"fmt"
+	"os"
 	"testing"
 	"time"
 
@@ -131,6 +132,7 @@ func Test_Resource_VPC_Subnet(t *testing.T) {
 					tftest.TestCheckResourceAttr(resourceName, "name", fmt.Sprintf("terraform-provider-test-subnet-%d", testDataSpec.ID)),
 					tftest.TestCheckResourceAttr(resourceName, "description", "description-test"),
 					tftest.TestCheckResourceAttr(resourceName, "ipv4_block", "10.20.0.0/24"),
+					tftest.TestCheckNoResourceAttr(resourceName, "ipv6_block"),
 					tftest.TestCheckResourceAttr(resourceName, "address_family", "inet4"),
 					tftest.TestCheckResourceAttr(resourceName, "address_space", "private"),
 					tftest.TestCheckResourceAttr(resourceName, "labels.%", "1"),
@@ -138,8 +140,11 @@ func Test_Resource_VPC_Subnet(t *testing.T) {
 
 					tftest.TestCheckResourceAttrPair(resourceName, "name", datasourceByID, "name"),
 					tftest.TestCheckResourceAttrPair(resourceName, "ipv4_block", datasourceByID, "ipv4_block"),
+					tftest.TestCheckNoResourceAttr(datasourceByID, "ipv6_block"),
+					tftest.TestCheckResourceAttrPair(resourceName, "address_family", datasourceByID, "address_family"),
 					tftest.TestCheckResourceAttrPair(resourceName, "name", datasourceByName, "name"),
 					tftest.TestCheckResourceAttrPair(resourceName, "ipv4_block", datasourceByName, "ipv4_block"),
+					tftest.TestCheckResourceAttrPair(resourceName, "address_family", datasourceByName, "address_family"),
 				),
 			},
 
@@ -150,6 +155,7 @@ func Test_Resource_VPC_Subnet(t *testing.T) {
 					tftest.TestCheckResourceAttr(resourceName, "name", fmt.Sprintf("terraform-provider-test-subnet-%d-updated", testDataSpec.ID)),
 					tftest.TestCheckResourceAttr(resourceName, "description", "description-test-updated"),
 					tftest.TestCheckResourceAttr(resourceName, "ipv4_block", "10.20.0.0/24"),
+					tftest.TestCheckNoResourceAttr(resourceName, "ipv6_block"),
 					tftest.TestCheckNoResourceAttr(resourceName, "labels.%"),
 				),
 			},
@@ -167,6 +173,77 @@ func Test_Resource_VPC_Subnet(t *testing.T) {
 			},
 		},
 	})
+}
+
+type subnetIPv6TestdataSpec struct {
+	testutils.TestdataSpec
+	AddressFamily string
+	IPv4Block     string
+	IPv6Block     string
+}
+
+func Test_Resource_VPC_Subnet_IPv6(t *testing.T) {
+	t.Parallel()
+
+	if os.Getenv(testutils.EnvBetaFeatures) == "" {
+		t.Skipf("env %s not set; skipping VPC IPv6 (private beta) acceptance tests "+
+			"(set it if the organization is enrolled in the private betas)", testutils.EnvBetaFeatures)
+	}
+
+	vpcResourceName := "exoscale_vpc.test_vpc"
+	resourceName := "exoscale_vpc_subnet.test_subnet"
+	datasourceByID := "data.exoscale_vpc_subnet.test_subnet_by_id"
+
+	for _, tt := range []subnetIPv6TestdataSpec{
+		{AddressFamily: "dual", IPv4Block: "10.20.0.0/24", IPv6Block: "fd00:20::/64"},
+		{AddressFamily: "inet6", IPv6Block: "fd00:21::/64"},
+	} {
+		t.Run(tt.AddressFamily, func(t *testing.T) {
+			t.Parallel()
+
+			tt.TestdataSpec = testutils.TestdataSpec{
+				ID:   time.Now().UnixNano(),
+				Zone: testutils.TestZoneName,
+			}
+
+			ipv4Block := tftest.TestCheckNoResourceAttr(resourceName, "ipv4_block")
+			if tt.IPv4Block != "" {
+				ipv4Block = tftest.TestCheckResourceAttr(resourceName, "ipv4_block", tt.IPv4Block)
+			}
+
+			tftest.Test(t, tftest.TestCase{
+				PreCheck:                 func() { testutils.AccPreCheck(t) },
+				ProtoV6ProviderFactories: testutils.TestAccProtoV6ProviderFactories,
+				Steps: []tftest.TestStep{
+					// Create VPC, Subnet and data source
+					{
+						Config: testutils.ParseTestdataConfig("./testdata/006.subnet_ipv6.tf.tmpl", &tt),
+						Check: tftest.ComposeAggregateTestCheckFunc(
+							tftest.TestCheckResourceAttr(resourceName, "address_family", tt.AddressFamily),
+							ipv4Block,
+							tftest.TestCheckResourceAttr(resourceName, "ipv6_block", tt.IPv6Block),
+
+							tftest.TestCheckResourceAttrPair(resourceName, "address_family", datasourceByID, "address_family"),
+							tftest.TestCheckResourceAttrPair(resourceName, "ipv4_block", datasourceByID, "ipv4_block"),
+							tftest.TestCheckResourceAttrPair(resourceName, "ipv6_block", datasourceByID, "ipv6_block"),
+						),
+					},
+
+					// Import
+					{
+						ResourceName: resourceName,
+						ImportStateIdFunc: func(s *terraform.State) (string, error) {
+							vpcID := s.RootModule().Resources[vpcResourceName].Primary.ID
+							subnetID := s.RootModule().Resources[resourceName].Primary.ID
+							return fmt.Sprintf("%s@%s@%s", vpcID, subnetID, tt.Zone), nil
+						},
+						ImportState:       true,
+						ImportStateVerify: true,
+					},
+				},
+			})
+		})
+	}
 }
 
 func Test_Resource_VPC_Route(t *testing.T) {
