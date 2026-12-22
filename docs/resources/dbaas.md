@@ -86,7 +86,7 @@ Optional:
 - `kafka_rest_settings` (String) Kafka REST configuration settings in JSON format (`exo dbaas type show kafka --settings=kafka-rest` for reference).
 - `kafka_settings` (String) Kafka configuration settings in JSON format (`exo dbaas type show kafka --settings=kafka` for reference).
 - `schema_registry_settings` (String) Schema Registry configuration settings in JSON format (`exo dbaas type show kafka --settings=schema-registry` for reference)
-- `version` (String) Kafka major version (`exo dbaas type show kafka` for reference; may only be set at creation time).
+- `version` (String) Kafka major version (`exo dbaas type show kafka` for reference). Changing this upgrades the existing service to a supported newer version.
 
 
 <a id="nestedatt--mysql"></a>

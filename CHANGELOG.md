@@ -4,6 +4,7 @@
 
 BUG FIXES:
 
+- `exoscale_dbaas`: send Kafka version changes to the API and wait for the upgraded service to be running before completing the update.
 - `exoscale_block_storage_volume_snapshot`: a snapshot deleted outside of Terraform is now removed from the state, it used to make every plan fail.
 
 IMPROVEMENTS:
