@@ -85,16 +85,16 @@ func (r *ResourceSubnet) Schema(ctx context.Context, req resource.SchemaRequest,
 			},
 			"ipv4_block": schema.StringAttribute{
 				Optional:            true,
-				Description:         "❗ The Subnet IPv4 CIDR (e.g. `10.0.0.0/24`).",
-				MarkdownDescription: "❗ The Subnet IPv4 CIDR (e.g. `10.0.0.0/24`).",
+				Description:         "❗ The Subnet IPv4 CIDR (e.g. `10.0.0.0/24`). Required when the address_family is set to `inet4` or `dual`.",
+				MarkdownDescription: "❗ The Subnet IPv4 CIDR (e.g. `10.0.0.0/24`). Required when the address_family is set to `inet4` or `dual`.",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.RequiresReplace(),
 				},
 			},
 			"ipv6_block": schema.StringAttribute{
 				Optional:            true,
-				Description:         "❗ The Subnet IPv6 CIDR (e.g. `fd00:1::/64`).",
-				MarkdownDescription: "❗ The Subnet IPv6 CIDR (e.g. `fd00:1::/64`).",
+				Description:         "❗ The Subnet IPv6 CIDR (e.g. `fd00:1::/64`). Required when the address_family is set to `inet6` or `dual`.",
+				MarkdownDescription: "❗ The Subnet IPv6 CIDR (e.g. `fd00:1::/64`). Required when the address_family is set to `inet6` or `dual`.",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.RequiresReplace(),
 				},

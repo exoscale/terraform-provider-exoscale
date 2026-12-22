@@ -50,8 +50,8 @@ directory for complete configuration examples.
 - `address_family` (String) ❗ The Subnet address family: `inet4` (default), `inet6` or `dual` (IPv4 and IPv6).
 - `address_space` (String) ❗ The Subnet address space. Currently only `private` is supported.
 - `description` (String) A free-form text describing the Subnet.
-- `ipv4_block` (String) ❗ The Subnet IPv4 CIDR (e.g. `10.0.0.0/24`).
-- `ipv6_block` (String) ❗ The Subnet IPv6 CIDR (e.g. `fd00:1::/64`).
+- `ipv4_block` (String) ❗ The Subnet IPv4 CIDR (e.g. `10.0.0.0/24`). Required when the address_family is set to `inet4` or `dual`.
+- `ipv6_block` (String) ❗ The Subnet IPv6 CIDR (e.g. `fd00:1::/64`). Required when the address_family is set to `inet6` or `dual`.
 - `labels` (Map of String) A map of key/value labels.
 - `timeouts` (Block, Optional) (see [below for nested schema](#nestedblock--timeouts))
 

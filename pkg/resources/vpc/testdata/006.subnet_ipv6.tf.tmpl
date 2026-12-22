@@ -1,0 +1,21 @@
+resource "exoscale_vpc" "test_vpc" {
+  zone = "{{ .Zone }}"
+  name = "terraform-provider-test-{{ .ID }}"
+}
+
+resource "exoscale_vpc_subnet" "test_subnet" {
+  zone           = "{{ .Zone }}"
+  vpc_id         = resource.exoscale_vpc.test_vpc.id
+  name           = "terraform-provider-test-subnet-{{ .ID }}"
+  address_family = "{{ .AddressFamily }}"
+{{- if .IPv4Block }}
+  ipv4_block     = "{{ .IPv4Block }}"
+{{- end }}
+  ipv6_block     = "{{ .IPv6Block }}"
+}
+
+data "exoscale_vpc_subnet" "test_subnet_by_id" {
+  zone   = "{{ .Zone }}"
+  vpc_id = resource.exoscale_vpc.test_vpc.id
+  id     = resource.exoscale_vpc_subnet.test_subnet.id
+}
