@@ -1,6 +1,7 @@
 package database
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -95,7 +96,7 @@ var ResourceKafkaSchema = schema.SingleNestedAttribute{
 			Computed:            true,
 		},
 		"version": schema.StringAttribute{
-			MarkdownDescription: "Kafka major version (`exo dbaas type show kafka` for reference; may only be set at creation time).",
+			MarkdownDescription: "Kafka major version (`exo dbaas type show kafka` for reference). Changing this upgrades the existing service to a supported newer version.",
 			Optional:            true,
 			Computed:            true,
 		},
@@ -503,7 +504,11 @@ func (r *ServiceResource) readKafka(ctx context.Context, data *ServiceResourceMo
 func (r *ServiceResource) updateKafka(ctx context.Context, stateData *ServiceResourceModel, planData *ServiceResourceModel, diagnostics *diag.Diagnostics) {
 	var updated bool
 
-	service := oapi.UpdateDbaasServiceKafkaJSONRequestBody{}
+	// The SDK v2 update body predates Kafka version upgrades.
+	service := struct {
+		oapi.UpdateDbaasServiceKafkaJSONRequestBody
+		Version *string `json:"version,omitempty"`
+	}{}
 
 	if (!planData.MaintenanceDOW.Equal(stateData.MaintenanceDOW) && !planData.MaintenanceDOW.IsUnknown()) ||
 		(!planData.MaintenanceTime.Equal(stateData.MaintenanceTime) && !planData.MaintenanceTime.IsUnknown()) {
@@ -534,6 +539,11 @@ func (r *ServiceResource) updateKafka(ctx context.Context, stateData *ServiceRes
 	if planData.Kafka != nil {
 		if stateData.Kafka == nil {
 			stateData.Kafka = &ResourceKafkaModel{}
+		}
+
+		if !planData.Kafka.Version.IsNull() && !planData.Kafka.Version.IsUnknown() && !planData.Kafka.Version.Equal(stateData.Kafka.Version) {
+			service.Version = planData.Kafka.Version.ValueStringPointer()
+			updated = true
 		}
 
 		if !planData.Kafka.IpFilter.Equal(stateData.Kafka.IpFilter) {
@@ -649,10 +659,16 @@ func (r *ServiceResource) updateKafka(ctx context.Context, stateData *ServiceRes
 		return
 	}
 
-	res, err := r.client.UpdateDbaasServiceKafkaWithResponse(
+	body, err := json.Marshal(service)
+	if err != nil {
+		diagnostics.AddError("Client Error", fmt.Sprintf("Unable to encode database service kafka update: %s", err))
+		return
+	}
+	res, err := r.client.UpdateDbaasServiceKafkaWithBodyWithResponse(
 		ctx,
 		oapi.DbaasServiceName(planData.Id.ValueString()),
-		service,
+		"application/json",
+		bytes.NewReader(body),
 	)
 	if err != nil {
 		diagnostics.AddError("Client Error", fmt.Sprintf("Unable to create database service kafka, got error: %s", err))
@@ -663,18 +679,66 @@ func (r *ServiceResource) updateKafka(ctx context.Context, stateData *ServiceRes
 		return
 	}
 
-	apiService := &oapi.DbaasServiceKafka{}
-	if res, err := r.client.GetDbaasServiceKafkaWithResponse(
-		ctx,
-		oapi.DbaasServiceName(stateData.Id.ValueString()),
-	); err != nil {
-		diagnostics.AddError("Client Error", fmt.Sprintf("Unable to read database service kafka, got error: %s", err))
-		return
-	} else if res.StatusCode() != http.StatusOK {
-		diagnostics.AddError("Client Error", fmt.Sprintf("Unable to read database service kafka, unexpected status: %s", res.Status()))
-		return
-	} else {
-		apiService = res.JSON200
+	var apiService *oapi.DbaasServiceKafka
+	operation := res.JSON200
+	ticker := time.NewTicker(2 * time.Second)
+	defer ticker.Stop()
+	for {
+		if service.Version != nil {
+			if operation != nil && operation.State != nil && *operation.State == oapi.OperationStatePending {
+				if operation.Id == nil || *operation.Id == "" {
+					diagnostics.AddError("Client Error", "Kafka upgrade operation has no ID")
+					return
+				}
+				res, err := r.client.GetOperationWithResponse(ctx, *operation.Id)
+				if err != nil {
+					diagnostics.AddError("Client Error", fmt.Sprintf("Unable to read Kafka upgrade operation: %s", err))
+					return
+				}
+				if res.StatusCode() != http.StatusOK {
+					diagnostics.AddError("Client Error", fmt.Sprintf("Unexpected Kafka upgrade operation status: %s", res.Status()))
+					return
+				}
+				operation = res.JSON200
+			}
+			if operation == nil || operation.State == nil {
+				diagnostics.AddError("Client Error", "Kafka upgrade operation has no state")
+				return
+			}
+			if *operation.State != oapi.OperationStatePending && *operation.State != oapi.OperationStateSuccess {
+				message := string(*operation.State)
+				if operation.Message != nil {
+					message += ": " + *operation.Message
+				}
+				diagnostics.AddError("Client Error", "Kafka upgrade operation failed: "+message)
+				return
+			}
+		}
+		if service.Version == nil || *operation.State == oapi.OperationStateSuccess {
+			res, err := r.client.GetDbaasServiceKafkaWithResponse(ctx, oapi.DbaasServiceName(stateData.Id.ValueString()))
+			if err != nil {
+				diagnostics.AddError("Client Error", fmt.Sprintf("Unable to read database service kafka, got error: %s", err))
+				return
+			}
+			if res.StatusCode() != http.StatusOK || res.JSON200 == nil {
+				diagnostics.AddError("Client Error", fmt.Sprintf("Unable to read database service kafka, unexpected response: %s", res.Status()))
+				return
+			}
+			apiService = res.JSON200
+			if service.Version == nil || (apiService.State != nil && *apiService.State == oapi.EnumServiceStateRunning && apiService.Version != nil &&
+				(*apiService.Version == *service.Version || strings.HasPrefix(*apiService.Version, *service.Version+"."))) {
+				break
+			}
+		}
+		select {
+		case <-ctx.Done():
+			diagnostics.AddError("Client Error", fmt.Sprintf("Waiting for Kafka upgrade to finish: %s", ctx.Err()))
+			return
+		case <-ticker.C:
+		}
+	}
+	if service.Version != nil {
+		stateData.Kafka.Version = planData.Kafka.Version
 	}
 
 	// Fill in unknown values.
