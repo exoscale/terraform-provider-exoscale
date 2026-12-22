@@ -14,11 +14,11 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 
-	exoscale "github.com/exoscale/egoscale/v2"
-	exoapi "github.com/exoscale/egoscale/v2/api"
+	exoscale "github.com/exoscale/egoscale/v3"
 
 	"github.com/exoscale/terraform-provider-exoscale/pkg/config"
 	providerConfig "github.com/exoscale/terraform-provider-exoscale/pkg/provider/config"
+	"github.com/exoscale/terraform-provider-exoscale/pkg/utils"
 )
 
 const ResourceAPIKeyDescription = `Manage Exoscale [IAM](https://community.exoscale.com/product/security/iam/) API Key.
@@ -35,7 +35,6 @@ func NewResourceAPIKey() resource.Resource {
 // ResourceAPIKey defines the IAM Organization Policy resource implementation.
 type ResourceAPIKey struct {
 	client *exoscale.Client
-	env    string
 }
 
 // ResourceAPIKeyModel describes the IAM Organization Policy resource data model.
@@ -99,8 +98,7 @@ func (r *ResourceAPIKey) Configure(ctx context.Context, req resource.ConfigureRe
 		return
 	}
 
-	r.client = req.ProviderData.(*providerConfig.ExoscaleProviderConfig).ClientV2
-	r.env = req.ProviderData.(*providerConfig.ExoscaleProviderConfig).Environment
+	r.client = req.ProviderData.(*providerConfig.ExoscaleProviderConfig).ClientV3
 }
 
 func (r *ResourceAPIKey) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
@@ -121,14 +119,19 @@ func (r *ResourceAPIKey) Create(ctx context.Context, req resource.CreateRequest,
 	ctx, cancel := context.WithTimeout(ctx, t)
 	defer cancel()
 
-	ctx = exoapi.WithEndpoint(ctx, exoapi.NewReqEndpoint(r.env, config.DefaultZone))
-
-	key := exoscale.APIKey{
-		Name:   data.Name.ValueStringPointer(),
-		RoleID: data.RoleID.ValueStringPointer(),
+	roleID, err := exoscale.ParseUUID(data.RoleID.ValueString())
+	if err != nil {
+		resp.Diagnostics.AddError(
+			"Unable to create IAM API Key",
+			"invalid role_id: "+err.Error(),
+		)
+		return
 	}
 
-	newKey, secret, err := r.client.CreateAPIKey(ctx, config.DefaultZone, &key)
+	newKey, err := r.client.CreateAPIKey(ctx, exoscale.CreateAPIKeyRequest{
+		Name:   data.Name.ValueString(),
+		RoleID: roleID,
+	})
 	if err != nil {
 		resp.Diagnostics.AddError(
 			"Unable to create IAM API Key",
@@ -137,8 +140,8 @@ func (r *ResourceAPIKey) Create(ctx context.Context, req resource.CreateRequest,
 		return
 	}
 
-	data.ID = types.StringPointerValue(newKey.Key)
-	data.Secret = types.StringValue(secret)
+	data.ID = types.StringValue(newKey.Key)
+	data.Secret = types.StringValue(newKey.Secret)
 
 	// Read created policy
 	r.read(ctx, &resp.Diagnostics, &data)
@@ -171,8 +174,6 @@ func (r *ResourceAPIKey) Read(ctx context.Context, req resource.ReadRequest, res
 	}
 	ctx, cancel := context.WithTimeout(ctx, t)
 	defer cancel()
-
-	ctx = exoapi.WithEndpoint(ctx, exoapi.NewReqEndpoint(r.env, config.DefaultZone))
 
 	clearState := r.read(ctx, &resp.Diagnostics, &data)
 	if resp.Diagnostics.HasError() {
@@ -214,13 +215,7 @@ func (r *ResourceAPIKey) Delete(ctx context.Context, req resource.DeleteRequest,
 	ctx, cancel := context.WithTimeout(ctx, t)
 	defer cancel()
 
-	ctx = exoapi.WithEndpoint(ctx, exoapi.NewReqEndpoint(r.env, config.DefaultZone))
-
-	err := r.client.DeleteAPIKey(
-		ctx,
-		config.DefaultZone,
-		&exoscale.APIKey{Key: data.ID.ValueStringPointer()},
-	)
+	err := utils.Wait(ctx, r.client)(r.client.DeleteAPIKey(ctx, data.ID.ValueString()))
 	if err != nil {
 		resp.Diagnostics.AddError(
 			"Unable to delete API Key",
@@ -260,13 +255,9 @@ func (r *ResourceAPIKey) read(
 	d *diag.Diagnostics,
 	data *ResourceAPIKeyModel,
 ) (clearState bool) {
-	apiKey, err := r.client.GetAPIKey(
-		ctx,
-		config.DefaultZone,
-		data.ID.ValueString(),
-	)
+	apiKey, err := r.client.GetAPIKey(ctx, data.ID.ValueString())
 	if err != nil {
-		if errors.Is(err, exoapi.ErrNotFound) {
+		if errors.Is(err, exoscale.ErrNotFound) {
 			return true
 		}
 		d.AddError(
@@ -276,9 +267,9 @@ func (r *ResourceAPIKey) read(
 		return false
 	}
 
-	data.Key = types.StringPointerValue(apiKey.Key)
-	data.Name = types.StringPointerValue(apiKey.Name)
-	data.RoleID = types.StringPointerValue(apiKey.RoleID)
+	data.Key = types.StringValue(apiKey.Key)
+	data.Name = types.StringValue(apiKey.Name)
+	data.RoleID = types.StringValue(apiKey.RoleID.String())
 
 	return false
 }
