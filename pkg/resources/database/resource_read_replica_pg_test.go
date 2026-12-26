@@ -1,0 +1,81 @@
+package database_test
+
+import (
+	"fmt"
+	"testing"
+
+	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
+	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+
+	"github.com/exoscale/terraform-provider-exoscale/pkg/testutils"
+)
+
+func testResourcePgReadReplica(t *testing.T) {
+	t.Parallel()
+
+	primaryName := acctest.RandomWithPrefix(testutils.Prefix)
+	replicaName := acctest.RandomWithPrefix(testutils.Prefix)
+	replicaResourceName := "exoscale_dbaas_pg_read_replica.test"
+
+	config := func(ipFilter string) string {
+		return fmt.Sprintf(`
+resource "exoscale_dbaas" "primary" {
+  name                   = %[1]q
+  type                   = "pg"
+  plan                   = "startup-4"
+  zone                   = %[3]q
+  termination_protection = false
+}
+
+resource "exoscale_dbaas_pg_read_replica" "test" {
+  name                   = %[2]q
+  zone                   = %[3]q
+  source_service         = exoscale_dbaas.primary.name
+  plan                   = "startup-4"
+  ip_filter              = [%[4]q]
+  termination_protection = false
+}
+`, primaryName, replicaName, testutils.TestZoneName, ipFilter)
+	}
+
+	resource.Test(t, resource.TestCase{
+		PreCheck: func() { testutils.AccPreCheck(t) },
+		CheckDestroy: resource.ComposeAggregateTestCheckFunc(
+			CheckServiceDestroy("pg", replicaName),
+			CheckServiceDestroy("pg", primaryName),
+		),
+		ProtoV6ProviderFactories: testutils.TestAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				// Create
+				Config: config("1.2.3.4/32"),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(replicaResourceName, "id", replicaName),
+					resource.TestCheckResourceAttr(replicaResourceName, "source_service", primaryName),
+					resource.TestCheckResourceAttr(replicaResourceName, "state", "running"),
+					resource.TestCheckResourceAttr(replicaResourceName, "ip_filter.#", "1"),
+					resource.TestCheckTypeSetElemAttr(replicaResourceName, "ip_filter.*", "1.2.3.4/32"),
+					resource.TestCheckResourceAttrSet(replicaResourceName, "replication_status"),
+					resource.TestCheckResourceAttrSet(replicaResourceName, "created_at"),
+				),
+			},
+			{
+				// Update in place
+				Config: config("5.6.7.8/32"),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(replicaResourceName, "ip_filter.#", "1"),
+					resource.TestCheckTypeSetElemAttr(replicaResourceName, "ip_filter.*", "5.6.7.8/32"),
+					resource.TestCheckResourceAttr(replicaResourceName, "source_service", primaryName),
+				),
+			},
+			{
+				// Import
+				ResourceName:            replicaResourceName,
+				ImportStateId:           fmt.Sprintf("%s@%s", replicaName, testutils.TestZoneName),
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"replication_status", "state"},
+			},
+		},
+	})
+}
