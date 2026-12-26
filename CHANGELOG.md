@@ -8,6 +8,7 @@ BUG FIXES:
 
 IMPROVEMENTS:
 
+- `exoscale_dbaas`: new `pg.fork_from_service` attribute, to create a PostgreSQL service as a fork of another one, optionally at `pg.recovery_backup_time`. Changing it replaces the service.
 - docs: clearify dbaas opensearch version attribute (#681)
 - Local acceptance testing made more flexible
 
