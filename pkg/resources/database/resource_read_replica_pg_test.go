@@ -56,6 +56,7 @@ resource "exoscale_dbaas_pg_read_replica" "test" {
 					resource.TestCheckResourceAttr(replicaResourceName, "ip_filter.#", "1"),
 					resource.TestCheckTypeSetElemAttr(replicaResourceName, "ip_filter.*", "1.2.3.4/32"),
 					resource.TestCheckResourceAttrSet(replicaResourceName, "replication_status"),
+					resource.TestCheckResourceAttr(replicaResourceName, "replication_active", "true"),
 					resource.TestCheckResourceAttrSet(replicaResourceName, "created_at"),
 				),
 			},
@@ -74,7 +75,7 @@ resource "exoscale_dbaas_pg_read_replica" "test" {
 				ImportStateId:           fmt.Sprintf("%s@%s", replicaName, testutils.TestZoneName),
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"replication_status", "state"},
+				ImportStateVerifyIgnore: []string{"replication_status", "replication_active", "state"},
 			},
 		},
 	})

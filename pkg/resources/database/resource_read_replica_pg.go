@@ -51,6 +51,7 @@ type PGReadReplicaResourceModel struct {
 	TerminationProtection types.Bool     `tfsdk:"termination_protection"`
 	State                 types.String   `tfsdk:"state"`
 	ReplicationStatus     types.String   `tfsdk:"replication_status"`
+	ReplicationActive     types.Bool     `tfsdk:"replication_active"`
 	CreatedAt             types.String   `tfsdk:"created_at"`
 	URI                   types.String   `tfsdk:"uri"`
 	Timeouts              timeouts.Value `tfsdk:"timeouts"`
@@ -134,7 +135,11 @@ func (r *PGReadReplicaResource) Schema(ctx context.Context, _ resource.SchemaReq
 				Computed:            true,
 			},
 			"replication_status": schema.StringAttribute{
-				MarkdownDescription: "The status of the replication from `source_service`.",
+				MarkdownDescription: "The status of the replication from `source_service`, as the API reports it. It may read `starting` while the replica is current; `replication_active` says whether it replicates.",
+				Computed:            true,
+			},
+			"replication_active": schema.BoolAttribute{
+				MarkdownDescription: "Whether the replica is replicating from `source_service`.",
 				Computed:            true,
 			},
 			"created_at": schema.StringAttribute{
@@ -420,6 +425,7 @@ func readPGReadReplica(ctx context.Context, service *v3.DBAASServicePG, data *PG
 	if integration := findReadReplicaIntegration(string(service.Name), service.Integrations); integration != nil {
 		data.SourceService = types.StringValue(integration.Source)
 		data.ReplicationStatus = types.StringValue(integration.Status)
+		data.ReplicationActive = types.BoolValue(integration.ISActive != nil && *integration.ISActive)
 	}
 
 	ipFilter, dg := types.SetValueFrom(ctx, types.StringType, service.IPFilter)

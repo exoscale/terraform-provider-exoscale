@@ -32,7 +32,8 @@ Manage a read replica of an Exoscale [PostgreSQL Database Service](https://commu
 
 - `created_at` (String) The creation date of the read replica.
 - `id` (String) The name of the read replica service.
-- `replication_status` (String) The status of the replication from `source_service`.
+- `replication_active` (Boolean) Whether the replica is replicating from `source_service`.
+- `replication_status` (String) The status of the replication from `source_service`, as the API reports it. It may read `starting` while the replica is current; `replication_active` says whether it replicates.
 - `state` (String) The state of the read replica service.
 - `uri` (String) The read replica's URI, stripped of credentials.
 
