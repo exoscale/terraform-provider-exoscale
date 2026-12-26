@@ -284,6 +284,7 @@ func (p *ExoscaleProvider) Resources(ctx context.Context) []func() resource.Reso
 		database.NewKafkaSchemaRegistryACLResource,
 		database.NewOpensearchUserResource,
 		database.NewPGUserResource,
+		database.NewPGReadReplicaResource,
 		database.NewValkeyUserResource,
 		database.NewClickhouseUserResource,
 		database.NewPGDatabaseResource,

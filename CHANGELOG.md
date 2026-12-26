@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+FEATURES:
+
+- New `exoscale_dbaas_pg_read_replica` resource: a read replica of a PostgreSQL service, in the same zone or another one. A replica promoted outside Terraform is dropped from the state, never destroyed. (#511)
+
 BUG FIXES:
 
 - `exoscale_block_storage_volume_snapshot`: a snapshot deleted outside of Terraform is now removed from the state, it used to make every plan fail.
