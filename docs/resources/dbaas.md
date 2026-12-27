@@ -201,7 +201,9 @@ Optional:
 
 Optional:
 
+- `fork_from_service` (String) Name of an existing Valkey service to fork from. Cannot be changed after creation.
 - `ip_filter` (Set of String) A list of CIDR blocks to allow incoming connections from.
+- `recovery_backup_name` (String) Name of the backup to restore when forking from `fork_from_service`.
 - `valkey_settings` (String) Valkey configuration settings in JSON format (`exo dbaas type show valkey --settings=valkey` for reference).
 
 -> The symbol ❗ in an attribute indicates that modifying it, will force the creation of a new resource.

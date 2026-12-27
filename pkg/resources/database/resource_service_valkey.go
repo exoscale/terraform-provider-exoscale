@@ -9,6 +9,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework-validators/setvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
@@ -21,12 +23,29 @@ import (
 type ResourceValkeyModel struct {
 	IPFilter types.Set    `tfsdk:"ip_filter"`
 	Settings types.String `tfsdk:"valkey_settings"`
+
+	ForkFromService    types.String `tfsdk:"fork_from_service"`
+	RecoveryBackupName types.String `tfsdk:"recovery_backup_name"`
 }
 
 var ResourceValkeySchema = schema.SingleNestedAttribute{
 	Optional:            true,
 	MarkdownDescription: "*valkey* database service type specific arguments. Structure is documented below.",
 	Attributes: map[string]schema.Attribute{
+		"fork_from_service": schema.StringAttribute{
+			MarkdownDescription: "Name of an existing Valkey service to fork from. Cannot be changed after creation.",
+			Optional:            true,
+			PlanModifiers: []planmodifier.String{
+				stringplanmodifier.RequiresReplace(),
+			},
+		},
+		"recovery_backup_name": schema.StringAttribute{
+			MarkdownDescription: "Name of the backup to restore when forking from `fork_from_service`.",
+			Optional:            true,
+			PlanModifiers: []planmodifier.String{
+				stringplanmodifier.RequiresReplace(),
+			},
+		},
 		"ip_filter": schema.SetAttribute{
 			ElementType:         types.StringType,
 			MarkdownDescription: "A list of CIDR blocks to allow incoming connections from.",
@@ -65,6 +84,14 @@ func (r *ServiceResource) createValkey(ctx context.Context, data *ServiceResourc
 	}
 
 	if data.Valkey != nil {
+		if !data.Valkey.ForkFromService.IsUnknown() && !data.Valkey.ForkFromService.IsNull() {
+			service.ForkFromService = v3.DBAASServiceName(data.Valkey.ForkFromService.ValueString())
+		}
+
+		if !data.Valkey.RecoveryBackupName.IsUnknown() && !data.Valkey.RecoveryBackupName.IsNull() {
+			service.RecoveryBackupName = data.Valkey.RecoveryBackupName.ValueString()
+		}
+
 		if !data.Valkey.IPFilter.IsUnknown() {
 			obj := []string{}
 			if len(data.Valkey.IPFilter.Elements()) > 0 {
