@@ -24,12 +24,14 @@ import (
 )
 
 type ResourceMysqlModel struct {
-	AdminPassword  types.String `tfsdk:"admin_password"`
-	AdminUsername  types.String `tfsdk:"admin_username"`
-	BackupSchedule types.String `tfsdk:"backup_schedule"`
-	IpFilter       types.Set    `tfsdk:"ip_filter"`
-	Settings       types.String `tfsdk:"mysql_settings"`
-	Version        types.String `tfsdk:"version"`
+	AdminPassword      types.String `tfsdk:"admin_password"`
+	AdminUsername      types.String `tfsdk:"admin_username"`
+	BackupSchedule     types.String `tfsdk:"backup_schedule"`
+	IpFilter           types.Set    `tfsdk:"ip_filter"`
+	Settings           types.String `tfsdk:"mysql_settings"`
+	Version            types.String `tfsdk:"version"`
+	ForkFromService    types.String `tfsdk:"fork_from_service"`
+	RecoveryBackupTime types.String `tfsdk:"recovery_backup_time"`
 }
 
 var ResourceMysqlSchema = schema.SingleNestedAttribute{
@@ -68,6 +70,20 @@ var ResourceMysqlSchema = schema.SingleNestedAttribute{
 			Computed:            true,
 			PlanModifiers: []planmodifier.String{
 				stringplanmodifier.UseStateForUnknown(),
+			},
+		},
+		"fork_from_service": schema.StringAttribute{
+			MarkdownDescription: "Name of an existing MySQL service to fork from. Cannot be changed after creation.",
+			Optional:            true,
+			PlanModifiers: []planmodifier.String{
+				stringplanmodifier.RequiresReplace(),
+			},
+		},
+		"recovery_backup_time": schema.StringAttribute{
+			MarkdownDescription: "ISO time of a backup to recover from when forking from `fork_from_service`. May only be set at creation time.",
+			Optional:            true,
+			PlanModifiers: []planmodifier.String{
+				stringplanmodifier.RequiresReplace(),
 			},
 		},
 		"version": schema.StringAttribute{
@@ -110,6 +126,15 @@ func (r *ServiceResource) createMysql(ctx context.Context, data *ServiceResource
 
 		if !data.Mysql.AdminUsername.IsNull() {
 			service.AdminUsername = data.Mysql.AdminUsername.ValueStringPointer()
+		}
+
+		if !data.Mysql.ForkFromService.IsNull() && !data.Mysql.ForkFromService.IsUnknown() {
+			v := oapi.DbaasServiceName(data.Mysql.ForkFromService.ValueString())
+			service.ForkFromService = &v
+		}
+
+		if !data.Mysql.RecoveryBackupTime.IsNull() && !data.Mysql.RecoveryBackupTime.IsUnknown() {
+			service.RecoveryBackupTime = data.Mysql.RecoveryBackupTime.ValueStringPointer()
 		}
 
 		if !data.Mysql.IpFilter.IsUnknown() {

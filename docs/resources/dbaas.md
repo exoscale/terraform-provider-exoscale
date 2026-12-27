@@ -97,8 +97,10 @@ Optional:
 - `admin_password` (String, Sensitive) A custom administrator account password (may only be set at creation time).
 - `admin_username` (String) A custom administrator account username (may only be set at creation time).
 - `backup_schedule` (String) The automated backup schedule (`HH:MM`).
+- `fork_from_service` (String) Name of an existing MySQL service to fork from. Cannot be changed after creation.
 - `ip_filter` (Set of String) A list of CIDR blocks to allow incoming connections from.
 - `mysql_settings` (String) MySQL configuration settings in JSON format (`exo dbaas type show mysql --settings=mysql` for reference).
+- `recovery_backup_time` (String) ISO time of a backup to recover from when forking from `fork_from_service`. May only be set at creation time.
 - `version` (String) MySQL major version (`exo dbaas type show mysql` for reference; may only be set at creation time).
 
 

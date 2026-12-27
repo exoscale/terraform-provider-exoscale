@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework-validators/setvalidator"
@@ -30,18 +31,149 @@ import (
 
 const readReplicaIntegrationType = "read_replica"
 
-var _ resource.Resource = &PGReadReplicaResource{}
-var _ resource.ResourceWithImportState = &PGReadReplicaResource{}
+// replicaService is what a read replica resource needs from a PostgreSQL or MySQL service.
+type replicaService struct {
+	Name                  string
+	Plan                  string
+	State                 v3.EnumServiceState
+	CreatedAt             time.Time
+	Integrations          []v3.DBAASIntegration
+	IPFilter              []string
+	TerminationProtection *bool
+	URI                   string
+}
+
+type replicaCreateRequest struct {
+	Plan                  string
+	SourceService         string
+	IPFilter              []string
+	TerminationProtection *bool
+}
+
+type replicaUpdateRequest struct {
+	Plan                  string
+	IPFilter              []string
+	TerminationProtection *bool
+}
+
+// readReplicaKind holds what differs between the service types that have read replicas.
+type readReplicaKind struct {
+	typeName    string // as in the resource name: exoscale_dbaas_<typeName>_read_replica
+	label       string
+	docsURL     string
+	replication string
+
+	create func(ctx context.Context, client *v3.Client, name string, req replicaCreateRequest) (*v3.Operation, error)
+	get    func(ctx context.Context, client *v3.Client, name string) (*replicaService, error)
+	update func(ctx context.Context, client *v3.Client, name string, req replicaUpdateRequest) (*v3.Operation, error)
+	delete func(ctx context.Context, client *v3.Client, name string) (*v3.Operation, error)
+}
+
+var pgReadReplicaKind = readReplicaKind{
+	typeName:    "pg",
+	label:       "PostgreSQL",
+	docsURL:     "https://community.exoscale.com/product/dbaas/service-specific/postgresql/how-to/read-replicas/",
+	replication: "streaming replication",
+	create: func(ctx context.Context, client *v3.Client, name string, req replicaCreateRequest) (*v3.Operation, error) {
+		return client.CreateDBAASServicePG(ctx, name, v3.CreateDBAASServicePGRequest{
+			Plan:                  req.Plan,
+			IPFilter:              req.IPFilter,
+			TerminationProtection: req.TerminationProtection,
+			Integrations: []v3.CreateDBAASServicePGRequestIntegrations{{
+				Type:          v3.CreateDBAASServicePGRequestIntegrationsTypeReadReplica,
+				SourceService: v3.DBAASServiceName(req.SourceService),
+			}},
+		})
+	},
+	get: func(ctx context.Context, client *v3.Client, name string) (*replicaService, error) {
+		s, err := client.GetDBAASServicePG(ctx, name)
+		if err != nil {
+			return nil, err
+		}
+		return &replicaService{
+			Name:                  string(s.Name),
+			Plan:                  s.Plan,
+			State:                 s.State,
+			CreatedAt:             s.CreatedAT,
+			Integrations:          s.Integrations,
+			IPFilter:              s.IPFilter,
+			TerminationProtection: s.TerminationProtection,
+			URI:                   s.URI,
+		}, nil
+	},
+	update: func(ctx context.Context, client *v3.Client, name string, req replicaUpdateRequest) (*v3.Operation, error) {
+		return client.UpdateDBAASServicePG(ctx, name, v3.UpdateDBAASServicePGRequest{
+			Plan:                  req.Plan,
+			IPFilter:              req.IPFilter,
+			TerminationProtection: req.TerminationProtection,
+		})
+	},
+	delete: func(ctx context.Context, client *v3.Client, name string) (*v3.Operation, error) {
+		return client.DeleteDBAASServicePG(ctx, name)
+	},
+}
+
+var mysqlReadReplicaKind = readReplicaKind{
+	typeName:    "mysql",
+	label:       "MySQL",
+	docsURL:     "https://community.exoscale.com/product/dbaas/",
+	replication: "replication",
+	create: func(ctx context.Context, client *v3.Client, name string, req replicaCreateRequest) (*v3.Operation, error) {
+		return client.CreateDBAASServiceMysql(ctx, name, v3.CreateDBAASServiceMysqlRequest{
+			Plan:                  req.Plan,
+			IPFilter:              req.IPFilter,
+			TerminationProtection: req.TerminationProtection,
+			Integrations: []v3.CreateDBAASServiceMysqlRequestIntegrations{{
+				Type:          v3.CreateDBAASServiceMysqlRequestIntegrationsTypeReadReplica,
+				SourceService: v3.DBAASServiceName(req.SourceService),
+			}},
+		})
+	},
+	get: func(ctx context.Context, client *v3.Client, name string) (*replicaService, error) {
+		s, err := client.GetDBAASServiceMysql(ctx, name)
+		if err != nil {
+			return nil, err
+		}
+		return &replicaService{
+			Name:                  string(s.Name),
+			Plan:                  s.Plan,
+			State:                 s.State,
+			CreatedAt:             s.CreatedAT,
+			Integrations:          s.Integrations,
+			IPFilter:              s.IPFilter,
+			TerminationProtection: s.TerminationProtection,
+			URI:                   s.URI,
+		}, nil
+	},
+	update: func(ctx context.Context, client *v3.Client, name string, req replicaUpdateRequest) (*v3.Operation, error) {
+		return client.UpdateDBAASServiceMysql(ctx, name, v3.UpdateDBAASServiceMysqlRequest{
+			Plan:                  req.Plan,
+			IPFilter:              req.IPFilter,
+			TerminationProtection: req.TerminationProtection,
+		})
+	},
+	delete: func(ctx context.Context, client *v3.Client, name string) (*v3.Operation, error) {
+		return client.DeleteDBAASServiceMysql(ctx, name)
+	},
+}
+
+var _ resource.Resource = &ReadReplicaResource{}
+var _ resource.ResourceWithImportState = &ReadReplicaResource{}
 
 func NewPGReadReplicaResource() resource.Resource {
-	return &PGReadReplicaResource{}
+	return &ReadReplicaResource{kind: pgReadReplicaKind}
 }
 
-type PGReadReplicaResource struct {
+func NewMysqlReadReplicaResource() resource.Resource {
+	return &ReadReplicaResource{kind: mysqlReadReplicaKind}
+}
+
+type ReadReplicaResource struct {
 	client *v3.Client
+	kind   readReplicaKind
 }
 
-type PGReadReplicaResourceModel struct {
+type ReadReplicaResourceModel struct {
 	ID                    types.String   `tfsdk:"id"`
 	Name                  types.String   `tfsdk:"name"`
 	Zone                  types.String   `tfsdk:"zone"`
@@ -57,21 +189,22 @@ type PGReadReplicaResourceModel struct {
 	Timeouts              timeouts.Value `tfsdk:"timeouts"`
 }
 
-func (r *PGReadReplicaResource) Configure(_ context.Context, req resource.ConfigureRequest, _ *resource.ConfigureResponse) {
+func (r *ReadReplicaResource) Configure(_ context.Context, req resource.ConfigureRequest, _ *resource.ConfigureResponse) {
 	if req.ProviderData == nil {
 		return
 	}
 	r.client = req.ProviderData.(*providerConfig.ExoscaleProviderConfig).ClientV3
 }
 
-func (r *PGReadReplicaResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
-	resp.TypeName = req.ProviderTypeName + "_dbaas_pg_read_replica"
+func (r *ReadReplicaResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
+	resp.TypeName = req.ProviderTypeName + "_dbaas_" + r.kind.typeName + "_read_replica"
 }
 
-func (r *PGReadReplicaResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
+func (r *ReadReplicaResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
+	k := r.kind
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "Manage a read replica of an Exoscale [PostgreSQL Database Service](https://community.exoscale.com/product/dbaas/service-specific/postgresql/how-to/read-replicas/). " +
-			"The replica is a PostgreSQL service of its own, kept current from `source_service` by streaming replication, and may live in another zone. " +
+		MarkdownDescription: fmt.Sprintf("Manage a read replica of an Exoscale [%s Database Service](%s). ", k.label, k.docsURL) +
+			fmt.Sprintf("The replica is a %s service of its own, kept current from `source_service` by %s, and may live in another zone. ", k.label, k.replication) +
 			"To promote it, run `exo dbaas read-replica promote`, then take it out of this resource with a `removed` block and import it as an `exoscale_dbaas` resource. " +
 			"A replica promoted outside Terraform is dropped from the state, never destroyed.",
 		Attributes: map[string]schema.Attribute{
@@ -100,14 +233,14 @@ func (r *PGReadReplicaResource) Schema(ctx context.Context, _ resource.SchemaReq
 				},
 			},
 			"source_service": schema.StringAttribute{
-				MarkdownDescription: "❗ The name of the PostgreSQL service to replicate.",
+				MarkdownDescription: fmt.Sprintf("❗ The name of the %s service to replicate.", k.label),
 				Required:            true,
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.RequiresReplace(),
 				},
 			},
 			"plan": schema.StringAttribute{
-				MarkdownDescription: "The plan of the read replica (`exo dbaas type show pg --plans` for reference).",
+				MarkdownDescription: fmt.Sprintf("The plan of the read replica (`exo dbaas type show %s --plans` for reference).", k.typeName),
 				Required:            true,
 			},
 			"ip_filter": schema.SetAttribute{
@@ -163,8 +296,8 @@ func (r *PGReadReplicaResource) Schema(ctx context.Context, _ resource.SchemaReq
 	}
 }
 
-func (r *PGReadReplicaResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
-	var data PGReadReplicaResourceModel
+func (r *ReadReplicaResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
+	var data ReadReplicaResourceModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &data)...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -184,14 +317,9 @@ func (r *PGReadReplicaResource) Create(ctx context.Context, req resource.CreateR
 		return
 	}
 
-	request := v3.CreateDBAASServicePGRequest{
-		Plan: data.Plan.ValueString(),
-		Integrations: []v3.CreateDBAASServicePGRequestIntegrations{
-			{
-				Type:          v3.CreateDBAASServicePGRequestIntegrationsTypeReadReplica,
-				SourceService: v3.DBAASServiceName(data.SourceService.ValueString()),
-			},
-		},
+	request := replicaCreateRequest{
+		Plan:          data.Plan.ValueString(),
+		SourceService: data.SourceService.ValueString(),
 	}
 
 	if !data.IPFilter.IsUnknown() {
@@ -205,12 +333,16 @@ func (r *PGReadReplicaResource) Create(ctx context.Context, req resource.CreateR
 		request.TerminationProtection = data.TerminationProtection.ValueBoolPointer()
 	}
 
-	if err := utils.Wait(ctx, client)(client.CreateDBAASServicePG(ctx, data.Name.ValueString(), request)); err != nil {
+	name := data.Name.ValueString()
+
+	if err := utils.Wait(ctx, client)(r.kind.create(ctx, client, name, request)); err != nil {
 		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to create read replica, got error: %s", err))
 		return
 	}
 
-	service, err := waitForDBAASServiceReadyForFn(ctx, client.GetDBAASServicePG, data.Name.ValueString(), func(s *v3.DBAASServicePG) bool {
+	service, err := waitForDBAASServiceReadyForFn(ctx, func(ctx context.Context, name string) (*replicaService, error) {
+		return r.kind.get(ctx, client, name)
+	}, name, func(s *replicaService) bool {
 		return s.State == v3.EnumServiceStateRunning
 	})
 	if err != nil {
@@ -218,13 +350,13 @@ func (r *PGReadReplicaResource) Create(ctx context.Context, req resource.CreateR
 		return
 	}
 
-	if findReadReplicaIntegration(data.Name.ValueString(), service.Integrations) == nil {
-		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Service %q was created without a read replica integration", data.Name.ValueString()))
+	if findReadReplicaIntegration(name, service.Integrations) == nil {
+		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Service %q was created without a read replica integration", name))
 		return
 	}
 
 	data.ID = data.Name
-	readPGReadReplica(ctx, service, &data, &resp.Diagnostics)
+	readReplicaIntoModel(ctx, service, &data, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -233,8 +365,8 @@ func (r *PGReadReplicaResource) Create(ctx context.Context, req resource.CreateR
 	tflog.Trace(ctx, "resource created", map[string]any{"id": data.ID.ValueString()})
 }
 
-func (r *PGReadReplicaResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
-	var data PGReadReplicaResourceModel
+func (r *ReadReplicaResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
+	var data ReadReplicaResourceModel
 	resp.Diagnostics.Append(req.State.Get(ctx, &data)...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -254,7 +386,7 @@ func (r *PGReadReplicaResource) Read(ctx context.Context, req resource.ReadReque
 		return
 	}
 
-	service, err := client.GetDBAASServicePG(ctx, data.ID.ValueString())
+	service, err := r.kind.get(ctx, client, data.ID.ValueString())
 	if errors.Is(err, v3.ErrNotFound) {
 		resp.State.RemoveResource(ctx)
 		return
@@ -276,7 +408,7 @@ func (r *PGReadReplicaResource) Read(ctx context.Context, req resource.ReadReque
 		return
 	}
 
-	readPGReadReplica(ctx, service, &data, &resp.Diagnostics)
+	readReplicaIntoModel(ctx, service, &data, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -284,8 +416,8 @@ func (r *PGReadReplicaResource) Read(ctx context.Context, req resource.ReadReque
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 
-func (r *PGReadReplicaResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
-	var state, plan PGReadReplicaResourceModel
+func (r *ReadReplicaResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
+	var state, plan ReadReplicaResourceModel
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	if resp.Diagnostics.HasError() {
@@ -311,7 +443,7 @@ func (r *PGReadReplicaResource) Update(ctx context.Context, req resource.UpdateR
 	if ipFilter.IsUnknown() {
 		ipFilter = state.IPFilter
 	}
-	request := v3.UpdateDBAASServicePGRequest{
+	request := replicaUpdateRequest{
 		IPFilter: setToStrings(ctx, ipFilter, &resp.Diagnostics),
 	}
 	if resp.Diagnostics.HasError() {
@@ -326,19 +458,19 @@ func (r *PGReadReplicaResource) Update(ctx context.Context, req resource.UpdateR
 		request.TerminationProtection = plan.TerminationProtection.ValueBoolPointer()
 	}
 
-	if err := utils.Wait(ctx, client)(client.UpdateDBAASServicePG(ctx, state.ID.ValueString(), request)); err != nil {
+	if err := utils.Wait(ctx, client)(r.kind.update(ctx, client, state.ID.ValueString(), request)); err != nil {
 		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to update read replica, got error: %s", err))
 		return
 	}
 
-	service, err := client.GetDBAASServicePG(ctx, state.ID.ValueString())
+	service, err := r.kind.get(ctx, client, state.ID.ValueString())
 	if err != nil {
 		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to read read replica, got error: %s", err))
 		return
 	}
 
 	plan.ID = state.ID
-	readPGReadReplica(ctx, service, &plan, &resp.Diagnostics)
+	readReplicaIntoModel(ctx, service, &plan, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -346,8 +478,8 @@ func (r *PGReadReplicaResource) Update(ctx context.Context, req resource.UpdateR
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
-func (r *PGReadReplicaResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
-	var data PGReadReplicaResourceModel
+func (r *ReadReplicaResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
+	var data ReadReplicaResourceModel
 	resp.Diagnostics.Append(req.State.Get(ctx, &data)...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -368,7 +500,7 @@ func (r *PGReadReplicaResource) Delete(ctx context.Context, req resource.DeleteR
 	}
 
 	// Never delete a service that was promoted since the last refresh.
-	service, err := client.GetDBAASServicePG(ctx, data.ID.ValueString())
+	service, err := r.kind.get(ctx, client, data.ID.ValueString())
 	if errors.Is(err, v3.ErrNotFound) {
 		return
 	}
@@ -384,7 +516,7 @@ func (r *PGReadReplicaResource) Delete(ctx context.Context, req resource.DeleteR
 		return
 	}
 
-	if err := utils.Wait(ctx, client)(client.DeleteDBAASServicePG(ctx, data.ID.ValueString())); err != nil {
+	if err := utils.Wait(ctx, client)(r.kind.delete(ctx, client, data.ID.ValueString())); err != nil {
 		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to delete read replica, got error: %s", err))
 		return
 	}
@@ -392,7 +524,7 @@ func (r *PGReadReplicaResource) Delete(ctx context.Context, req resource.DeleteR
 	tflog.Trace(ctx, "resource deleted", map[string]any{"id": data.ID.ValueString()})
 }
 
-func (r *PGReadReplicaResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+func (r *ReadReplicaResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	name, zone, err := parseZonedImportID(req.ID)
 	if err != nil {
 		resp.Diagnostics.AddError("Unexpected Import Identifier", fmt.Sprintf("Expected import identifier with format: name@zone. Got: %q", req.ID))
@@ -416,13 +548,13 @@ func findReadReplicaIntegration(replicaName string, integrations []v3.DBAASInteg
 	return nil
 }
 
-func readPGReadReplica(ctx context.Context, service *v3.DBAASServicePG, data *PGReadReplicaResourceModel, diagnostics *diag.Diagnostics) {
-	data.Name = types.StringValue(string(service.Name))
+func readReplicaIntoModel(ctx context.Context, service *replicaService, data *ReadReplicaResourceModel, diagnostics *diag.Diagnostics) {
+	data.Name = types.StringValue(service.Name)
 	data.Plan = types.StringValue(service.Plan)
 	data.State = types.StringValue(string(service.State))
-	data.CreatedAt = types.StringValue(service.CreatedAT.String())
+	data.CreatedAt = types.StringValue(service.CreatedAt.String())
 
-	if integration := findReadReplicaIntegration(string(service.Name), service.Integrations); integration != nil {
+	if integration := findReadReplicaIntegration(service.Name, service.Integrations); integration != nil {
 		data.SourceService = types.StringValue(integration.Source)
 		data.ReplicationStatus = types.StringValue(integration.Status)
 		data.ReplicationActive = types.BoolValue(integration.ISActive != nil && *integration.ISActive)

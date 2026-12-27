@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 	"testing"
@@ -41,6 +42,9 @@ type TemplateModelMysql struct {
 	IpFilter       []string
 	MysqlSettings  string
 	Version        string
+
+	ForkFromService    string
+	RecoveryBackupTime string
 }
 
 type TemplateModelMysqlUser struct {
@@ -110,6 +114,8 @@ func testResourceMysql(t *testing.T) {
 	serviceDataCreate.MaintenanceTime = "01:23:00"
 	serviceDataCreate.BackupSchedule = "01:23"
 	serviceDataCreate.IpFilter = []string{"1.2.3.4/32"}
+	serviceDataCreate.ForkFromService = os.Getenv("EXOSCALE_TEST_MYSQL_FORK_FROM_SERVICE")
+	serviceDataCreate.RecoveryBackupTime = os.Getenv("EXOSCALE_TEST_MYSQL_RECOVERY_BACKUP_TIME")
 	serviceDataCreate.MysqlSettings = strconv.Quote(`{"log_output":"INSIGHTS","long_query_time":1,"slow_query_log":true,"sql_mode":"ANSI,TRADITIONAL","sql_require_primary_key":true}`)
 
 	userDataCreate := userDataBase
@@ -179,6 +185,15 @@ func testResourceMysql(t *testing.T) {
 					resource.TestCheckResourceAttrSet(serviceFullResourceName, "updated_at"),
 					resource.TestCheckResourceAttrSet(serviceFullResourceName, "uri"),
 					checkURIWellFormed(serviceFullResourceName),
+					func(s *terraform.State) error {
+						if serviceDataCreate.ForkFromService == "" {
+							return nil
+						}
+						return resource.ComposeTestCheckFunc(
+							resource.TestCheckResourceAttr(serviceFullResourceName, "mysql.fork_from_service", serviceDataCreate.ForkFromService),
+							resource.TestCheckResourceAttr(serviceFullResourceName, "mysql.recovery_backup_time", serviceDataCreate.RecoveryBackupTime),
+						)(s)
+					},
 					func(s *terraform.State) error {
 						err := CheckExistsMysql(serviceDataBase.Name, &serviceDataCreate)
 						if err != nil {

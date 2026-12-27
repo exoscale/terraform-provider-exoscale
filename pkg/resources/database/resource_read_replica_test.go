@@ -11,27 +11,35 @@ import (
 )
 
 func testResourcePgReadReplica(t *testing.T) {
+	testResourceReadReplica(t, "pg")
+}
+
+func testResourceMysqlReadReplica(t *testing.T) {
+	testResourceReadReplica(t, "mysql")
+}
+
+func testResourceReadReplica(t *testing.T, serviceType string) {
 	t.Parallel()
 
 	primaryName := acctest.RandomWithPrefix(testutils.Prefix)
 	replicaName := acctest.RandomWithPrefix(testutils.Prefix)
-	replicaResourceName := "exoscale_dbaas_pg_read_replica.test"
+	replicaResourceName := fmt.Sprintf("exoscale_dbaas_%s_read_replica.test", serviceType)
 
 	config := func(ipFilter string) string {
 		return fmt.Sprintf(`
 resource "exoscale_dbaas" "primary" {
   name                   = %[1]q
-  type                   = "pg"
+  type                   = %[5]q
   plan                   = "startup-4"
   zone                   = %[3]q
   termination_protection = false
 
-  pg = {
+  %[5]s = {
     ip_filter = [%[4]q]
   }
 }
 
-resource "exoscale_dbaas_pg_read_replica" "test" {
+resource "exoscale_dbaas_%[5]s_read_replica" "test" {
   name                   = %[2]q
   zone                   = %[3]q
   source_service         = exoscale_dbaas.primary.name
@@ -39,14 +47,14 @@ resource "exoscale_dbaas_pg_read_replica" "test" {
   ip_filter              = [%[4]q]
   termination_protection = false
 }
-`, primaryName, replicaName, testutils.TestZoneName, ipFilter)
+`, primaryName, replicaName, testutils.TestZoneName, ipFilter, serviceType)
 	}
 
 	resource.Test(t, resource.TestCase{
 		PreCheck: func() { testutils.AccPreCheck(t) },
 		CheckDestroy: resource.ComposeAggregateTestCheckFunc(
-			CheckServiceDestroy("pg", replicaName),
-			CheckServiceDestroy("pg", primaryName),
+			CheckServiceDestroy(serviceType, replicaName),
+			CheckServiceDestroy(serviceType, primaryName),
 		),
 		ProtoV6ProviderFactories: testutils.TestAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
