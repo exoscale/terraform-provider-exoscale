@@ -138,13 +138,13 @@ func (r *ServiceResource) createValkey(ctx context.Context, data *ServiceResourc
 		}
 	}
 
-	_, err = client.CreateDBAASServiceValkey(
+	// Wait for the operation, as for ClickHouse: a fork the API refuses while it runs, such as
+	// one from a backup that does not exist, would otherwise be reported as created.
+	if err := utils.Wait(ctx, client)(client.CreateDBAASServiceValkey(
 		ctx,
 		data.Name.ValueString(),
 		service,
-	)
-
-	if err != nil {
+	)); err != nil {
 		diagnostics.AddError("Client Error", fmt.Sprintf("Unable to create database service valkey, got error: %s", err))
 		return
 	}
