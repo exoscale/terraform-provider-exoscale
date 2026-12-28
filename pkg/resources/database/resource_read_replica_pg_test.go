@@ -25,6 +25,10 @@ resource "exoscale_dbaas" "primary" {
   plan                   = "startup-4"
   zone                   = %[3]q
   termination_protection = false
+
+  pg = {
+    ip_filter = [%[4]q]
+  }
 }
 
 resource "exoscale_dbaas_pg_read_replica" "test" {
