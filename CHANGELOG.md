@@ -5,6 +5,7 @@
 FEATURES:
 
 - New `exoscale_dbaas_pg_read_replica` resource: a read replica of a PostgreSQL service, in the same zone or another one. A replica promoted outside Terraform is dropped from the state, never destroyed. (#511)
+- New `exoscale_dbaas_mysql_read_replica` resource, the same for MySQL services.
 
 BUG FIXES:
 
@@ -12,6 +13,7 @@ BUG FIXES:
 
 IMPROVEMENTS:
 
+- `exoscale_dbaas`: new `mysql.fork_from_service` and `mysql.recovery_backup_time` attributes, to create a MySQL service as a fork of another one, optionally at a point in time. Changing them replaces the service.
 - docs: clearify dbaas opensearch version attribute (#681)
 - Local acceptance testing made more flexible
 

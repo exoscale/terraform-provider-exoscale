@@ -285,6 +285,7 @@ func (p *ExoscaleProvider) Resources(ctx context.Context) []func() resource.Reso
 		database.NewOpensearchUserResource,
 		database.NewPGUserResource,
 		database.NewPGReadReplicaResource,
+		database.NewMysqlReadReplicaResource,
 		database.NewValkeyUserResource,
 		database.NewClickhouseUserResource,
 		database.NewPGDatabaseResource,

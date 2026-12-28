@@ -33,6 +33,14 @@ resource "exoscale_dbaas" {{ .ResourceName }} {
     ]
     {{- end }}
 
+    {{- if .ForkFromService }}
+    fork_from_service = "{{ .ForkFromService }}"
+    {{- end }}
+
+    {{- if .RecoveryBackupTime }}
+    recovery_backup_time = "{{ .RecoveryBackupTime }}"
+    {{- end }}
+
     {{- if .MysqlSettings }}
     mysql_settings = {{ .MysqlSettings }}
     {{- end }}

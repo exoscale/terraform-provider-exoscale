@@ -24,6 +24,7 @@ func TestDatabase(t *testing.T) {
 
 	t.Run("ResourcePg", testResourcePg)
 	t.Run("ResourcePgReadReplica", testResourcePgReadReplica)
+	t.Run("ResourceMysqlReadReplica", testResourceMysqlReadReplica)
 	t.Run("ResourceMysql", testResourceMysql)
 	t.Run("ResourceValkey", testResourceValkey)
 	t.Run("ResourceValkeyUser", testResourceValkeyUser)
