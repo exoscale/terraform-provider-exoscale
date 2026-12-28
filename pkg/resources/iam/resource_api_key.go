@@ -197,18 +197,6 @@ func (r *ResourceAPIKey) Create(ctx context.Context, req resource.CreateRequest,
 	// Save data into Terraform state
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 
-	if !secretWO.IsNull() && newKey.Secret != "" {
-		// The API generated a secret instead of using the provided one (e.g. it does not
-		// support customer-provided secrets yet): the key does not work with `secret_wo`.
-		// Saving the state along with an error taints the key, so it is replaced on the next apply.
-		resp.Diagnostics.AddError(
-			"IAM API Key created without the provided secret",
-			"The API ignored `secret_wo` and generated another secret: the key does not work with `secret_wo`. "+
-				"It is tainted and will be replaced on the next apply.",
-		)
-		return
-	}
-
 	tflog.Trace(ctx, "resource created", map[string]any{
 		"id": data.ID,
 	})
