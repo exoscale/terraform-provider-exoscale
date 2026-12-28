@@ -108,6 +108,13 @@ func (r *ResourceSubnet) Schema(ctx context.Context, req resource.SchemaRequest,
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.RequiresReplace(),
 				},
+				Validators: []validator.String{
+					stringvalidator.OneOf(
+						string(exoscale.CreateSubnetRequestAddressfamilyInet4),
+						string(exoscale.CreateSubnetRequestAddressfamilyInet6),
+						string(exoscale.CreateSubnetRequestAddressfamilyDual),
+					),
+				},
 			},
 			"address_space": schema.StringAttribute{
 				Description:         "❗ The Subnet address space. Currently only `private` is supported.",
