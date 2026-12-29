@@ -112,6 +112,17 @@ func testResourceKafka(t *testing.T) {
 	}
 	configCreate := buf.String()
 
+	serviceDataClear := serviceDataCreate
+	serviceDataClear.IpFilter = nil
+	buf = &bytes.Buffer{}
+	if err := serviceTpl.Execute(buf, &serviceDataClear); err != nil {
+		t.Fatal(err)
+	}
+	if err := userTpl.Execute(buf, &userDataCreate); err != nil {
+		t.Fatal(err)
+	}
+	configClear := buf.String()
+
 	serviceDataUpdate := serviceDataBase
 	serviceDataUpdate.MaintenanceDow = "tuesday"
 	serviceDataUpdate.MaintenanceTime = "02:34:00"
@@ -139,8 +150,14 @@ func testResourceKafka(t *testing.T) {
 	configUpdate := buf.String()
 
 	resource.Test(t, resource.TestCase{
-		PreCheck:                 func() { testutils.AccPreCheck(t) },
-		CheckDestroy:             CheckServiceDestroy("kafka", serviceDataBase.Name),
+		PreCheck: func() { testutils.AccPreCheck(t) },
+		CheckDestroy: func(s *terraform.State) error {
+			if err := CheckServiceDestroy("kafka", serviceDataBase.Name)(s); err != nil {
+				return err
+			}
+			t.Logf("verified deleted: %s in %s", serviceDataBase.Name, serviceDataBase.Zone)
+			return nil
+		},
 		ProtoV6ProviderFactories: testutils.TestAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
 			{
@@ -162,7 +179,7 @@ func testResourceKafka(t *testing.T) {
 						if err != nil {
 							return err
 						}
-
+						t.Logf("created disposable service: %s in %s", serviceDataBase.Name, serviceDataBase.Zone)
 						return nil
 					},
 
@@ -178,6 +195,19 @@ func testResourceKafka(t *testing.T) {
 							return err
 						}
 
+						return nil
+					},
+				),
+			},
+			{
+				Config: configClear,
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(serviceFullResourceName, "kafka.ip_filter.#", "0"),
+					func(_ *terraform.State) error {
+						if err := CheckExistsKafka(serviceDataBase.Name, &serviceDataClear); err != nil {
+							return err
+						}
+						t.Log("clear-only update: API ip_filter is empty")
 						return nil
 					},
 				),
