@@ -11,6 +11,9 @@ import (
 
 	egoscale "github.com/exoscale/egoscale/v3"
 	"github.com/exoscale/egoscale/v3/credentials"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -243,4 +246,183 @@ func TestSKSNodepoolInstanceTypeFamily(t *testing.T) {
 
 	assert.Equal(t, "standard", sksNodepoolInstanceTypeFamily("standard.medium"))
 	assert.Equal(t, "gpua30", sksNodepoolInstanceTypeFamily("GPUA30.huge"))
+}
+
+func TestSKSNodepoolCPUManager(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+
+	obj, diags := sksNodepoolCPUManager(ctx, nil)
+	assert.False(t, diags.HasError())
+	assert.True(t, obj.IsNull())
+
+	obj, diags = sksNodepoolCPUManager(ctx, &egoscale.CPUManager{
+		Policy:          egoscale.CPUManagerPolicyStatic,
+		PolicyOptions:   []string{"distribute-cpus-across-numa"},
+		ReconcilePeriod: "10s",
+	})
+	assert.False(t, diags.HasError())
+	assert.False(t, obj.IsNull())
+
+	var model cpuManagerModel
+	assert.False(t, obj.As(ctx, &model, basetypes.ObjectAsOptions{}).HasError())
+	assert.Equal(t, "static", model.Policy.ValueString())
+	assert.Equal(t, "10s", model.ReconcilePeriod.ValueString())
+
+	var policyOptions []string
+	assert.False(t, model.PolicyOptions.ElementsAs(ctx, &policyOptions, false).HasError())
+	assert.Equal(t, []string{"distribute-cpus-across-numa"}, policyOptions)
+
+	// The API omits "policy-options" when the nodepool has no options, so
+	// the attribute reads back as null (the resource schema rejects empty
+	// sets, which the user cannot express anyway).
+	obj, diags = sksNodepoolCPUManager(ctx, &egoscale.CPUManager{
+		Policy: egoscale.CPUManagerPolicyNone,
+	})
+	assert.False(t, diags.HasError())
+	assert.False(t, obj.As(ctx, &model, basetypes.ObjectAsOptions{}).HasError())
+	assert.True(t, model.PolicyOptions.IsNull())
+}
+
+func TestSKSNodepoolReservedResources(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+
+	obj, diags := sksNodepoolReservedResources(ctx, nil)
+	assert.False(t, diags.HasError())
+	assert.True(t, obj.IsNull())
+
+	obj, diags = sksNodepoolReservedResources(ctx, &egoscale.ReservedResources{
+		CPU:              "200m",
+		EphemeralStorage: "1Gi",
+		Memory:           "512Mi",
+	})
+	assert.False(t, diags.HasError())
+	assert.False(t, obj.IsNull())
+
+	var model reservedResourcesModel
+	assert.False(t, obj.As(ctx, &model, basetypes.ObjectAsOptions{}).HasError())
+	assert.Equal(t, "200m", model.CPU.ValueString())
+	assert.Equal(t, "1Gi", model.EphemeralStorage.ValueString())
+	assert.Equal(t, "512Mi", model.Memory.ValueString())
+
+	// Unset reservations are stored as null attributes, not empty strings.
+	obj, diags = sksNodepoolReservedResources(ctx, &egoscale.ReservedResources{CPU: "200m"})
+	assert.False(t, diags.HasError())
+	assert.False(t, obj.IsNull())
+	assert.False(t, obj.As(ctx, &model, basetypes.ObjectAsOptions{}).HasError())
+	assert.Equal(t, "200m", model.CPU.ValueString())
+	assert.True(t, model.EphemeralStorage.IsNull())
+	assert.True(t, model.Memory.IsNull())
+}
+
+func TestCheckCPUManagerPolicy(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+
+	cpuManager := func(policy types.String, policyOptions ...string) types.Object {
+		var options types.Set
+		if len(policyOptions) == 0 {
+			options = types.SetNull(types.StringType)
+		} else {
+			var diags diag.Diagnostics
+			options, diags = types.SetValueFrom(ctx, types.StringType, policyOptions)
+			require.False(t, diags.HasError())
+		}
+
+		obj, diags := types.ObjectValueFrom(ctx, cpuManagerAttrTypes(), cpuManagerModel{
+			Policy:          policy,
+			PolicyOptions:   options,
+			ReconcilePeriod: types.StringNull(),
+		})
+		require.False(t, diags.HasError())
+		return obj
+	}
+
+	reserved := func(cpu types.String) types.Object {
+		obj, diags := types.ObjectValueFrom(ctx, reservedResourcesAttrTypes(), reservedResourcesModel{
+			CPU:              cpu,
+			EphemeralStorage: types.StringNull(),
+			Memory:           types.StringNull(),
+		})
+		require.False(t, diags.HasError())
+		return obj
+	}
+
+	tests := []struct {
+		name           string
+		cpuManager     types.Object
+		kubeReserved   types.Object
+		systemReserved types.Object
+		expectErr      bool
+	}{
+		{
+			name:       "no cpu_manager block",
+			cpuManager: types.ObjectNull(cpuManagerAttrTypes()),
+		},
+		{
+			name:       "none policy without reservation",
+			cpuManager: cpuManager(types.StringValue("none")),
+		},
+		{
+			name:       "none policy with policy options",
+			cpuManager: cpuManager(types.StringValue("none"), "distribute-cpus-across-numa"),
+			expectErr:  true,
+		},
+		{
+			name:       "null policy with policy options",
+			cpuManager: cpuManager(types.StringNull(), "full-pcpus-only"),
+			expectErr:  true,
+		},
+		{
+			name:         "static policy with kube_reserved cpu",
+			cpuManager:   cpuManager(types.StringValue("static")),
+			kubeReserved: reserved(types.StringValue("200m")),
+		},
+		{
+			name:           "static policy with system_reserved cpu",
+			cpuManager:     cpuManager(types.StringValue("static")),
+			systemReserved: reserved(types.StringValue("100m")),
+		},
+		{
+			name:         "static policy with policy options and reservation",
+			cpuManager:   cpuManager(types.StringValue("static"), "full-pcpus-only"),
+			kubeReserved: reserved(types.StringValue("200m")),
+		},
+		{
+			name:       "static policy without reservation",
+			cpuManager: cpuManager(types.StringValue("static")),
+			expectErr:  true,
+		},
+		{
+			name:         "static policy with memory-only reservation",
+			cpuManager:   cpuManager(types.StringValue("static")),
+			kubeReserved: reserved(types.StringNull()),
+			expectErr:    true,
+		},
+		{
+			name:         "static policy with unknown kube_reserved cpu",
+			cpuManager:   cpuManager(types.StringValue("static")),
+			kubeReserved: reserved(types.StringUnknown()),
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var diags diag.Diagnostics
+			checkCPUManagerPolicy(ctx, ResourceNodepoolModel{
+				CPUManager:     tt.cpuManager,
+				KubeReserved:   tt.kubeReserved,
+				SystemReserved: tt.systemReserved,
+			}, &diags)
+			if tt.expectErr {
+				assert.True(t, diags.HasError())
+			} else {
+				assert.False(t, diags.HasError())
+			}
+		})
+	}
 }
