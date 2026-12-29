@@ -57,6 +57,10 @@ resource "exoscale_dbaas" {{ .ResourceName }} {
     variant = "{{ .Variant }}"
     {{- end }}
 
+    {{- if .ForkFromService }}
+    fork_from_service = "{{ .ForkFromService }}"
+    {{- end }}
+
     {{- if .RecoveryBackupTime }}
     recovery_backup_time = "{{ .RecoveryBackupTime }}"
     {{- end }}

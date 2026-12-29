@@ -42,6 +42,7 @@ type ResourcePgModel struct {
 	Variant                 types.String `tfsdk:"variant"`
 	WorkMem                 types.Int64  `tfsdk:"work_mem"`
 	RecoveryBackupTime      types.String `tfsdk:"recovery_backup_time"`
+	ForkFromService         types.String `tfsdk:"fork_from_service"`
 }
 
 var ResourcePgSchema = schema.SingleNestedAttribute{
@@ -136,8 +137,15 @@ var ResourcePgSchema = schema.SingleNestedAttribute{
 				stringplanmodifier.RequiresReplace(),
 			},
 		},
+		"fork_from_service": schema.StringAttribute{
+			MarkdownDescription: "Name of an existing PostgreSQL service to fork from. Cannot be changed after creation.",
+			Optional:            true,
+			PlanModifiers: []planmodifier.String{
+				stringplanmodifier.RequiresReplace(),
+			},
+		},
 		"recovery_backup_time": schema.StringAttribute{
-			MarkdownDescription: "ISO time of a backup to recover from. May only be set at creation time.",
+			MarkdownDescription: "ISO time of a backup to recover from when forking from `fork_from_service`. May only be set at creation time.",
 			Optional:            true,
 			PlanModifiers: []planmodifier.String{
 				stringplanmodifier.RequiresReplace(),
@@ -278,6 +286,11 @@ func (r *ServiceResource) createPg(ctx context.Context, data *ServiceResourceMod
 		if !data.Pg.Variant.IsNull() {
 			v := oapi.EnumPgVariant(data.Pg.Variant.ValueString())
 			service.Variant = &v
+		}
+
+		if !data.Pg.ForkFromService.IsNull() && !data.Pg.ForkFromService.IsUnknown() {
+			v := oapi.DbaasServiceName(data.Pg.ForkFromService.ValueString())
+			service.ForkFromService = &v
 		}
 
 		if !data.Pg.RecoveryBackupTime.IsNull() {
@@ -729,7 +742,7 @@ func (r *ServiceResource) readPg(ctx context.Context, data *ServiceResourceModel
 	}
 
 	// Variant is not returned by the API read response, so preserve the plan value.
-	// RecoveryBackupTime is write-only at creation time; not returned by the API.
+	// ForkFromService and RecoveryBackupTime are write-only at creation time; not returned by the API.
 
 	return false
 }

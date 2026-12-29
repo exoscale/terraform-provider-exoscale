@@ -49,6 +49,7 @@ type TemplateModelPg struct {
 	Variant                 string
 	WorkMem                 int64
 	RecoveryBackupTime      string
+	ForkFromService         string
 }
 
 type TemplateModelPgUser struct {
@@ -159,6 +160,11 @@ func testResourcePg(t *testing.T) {
 	serviceDataCreate.SharedBuffersPercentage = 25
 	serviceDataCreate.WorkMem = 4
 	serviceDataCreate.Variant = "aiven"
+
+	testForkFromService := os.Getenv("EXOSCALE_TEST_PG_FORK_FROM_SERVICE")
+	if testForkFromService != "" {
+		serviceDataCreate.ForkFromService = testForkFromService
+	}
 
 	testRecoveryBackupTime := os.Getenv("EXOSCALE_TEST_PG_RECOVERY_BACKUP_TIME")
 	if testRecoveryBackupTime != "" {
@@ -317,6 +323,12 @@ func testResourcePg(t *testing.T) {
 					namedCheck("create/shared_buffers_percentage", resource.TestCheckResourceAttr(serviceFullResourceName, "pg.shared_buffers_percentage", "25")),
 					namedCheck("create/work_mem", resource.TestCheckResourceAttr(serviceFullResourceName, "pg.work_mem", "4")),
 					namedCheck("create/variant", resource.TestCheckResourceAttr(serviceFullResourceName, "pg.variant", "aiven")),
+					func(s *terraform.State) error {
+						if testForkFromService != "" {
+							return namedCheck("create/fork_from_service", resource.TestCheckResourceAttr(serviceFullResourceName, "pg.fork_from_service", testForkFromService))(s)
+						}
+						return nil
+					},
 					func(s *terraform.State) error {
 						if testRecoveryBackupTime != "" {
 							return namedCheck("create/recovery_backup_time", resource.TestCheckResourceAttr(serviceFullResourceName, "pg.recovery_backup_time", testRecoveryBackupTime))(s)
