@@ -425,8 +425,8 @@ func (r *Resource) Schema(ctx context.Context, req resource.SchemaRequest, resp 
 										Required:            true,
 									},
 									"ipv4_address": schema.StringAttribute{
-										Description:         "The IPv4 address to allocate to the instance in the subnet, or 'auto' to let the platform pick one (default: 'auto').",
-										MarkdownDescription: "The IPv4 address to allocate to the instance in the subnet, or `auto` to let the platform pick one (default: `auto`).",
+										Description:         "The IPv4 address to allocate to the instance in the subnet, or 'auto' to let the platform pick one (default: 'auto'). Only applies to subnets with an IPv4 block ('inet4' or 'dual' address family).",
+										MarkdownDescription: "The IPv4 address to allocate to the instance in the subnet, or `auto` to let the platform pick one (default: `auto`). Only applies to subnets with an IPv4 block ('inet4' or 'dual' address family).",
 										Optional:            true,
 										Computed:            true,
 										Default:             stringdefault.StaticString(vpcIPAuto),

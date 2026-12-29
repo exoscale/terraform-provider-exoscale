@@ -124,7 +124,7 @@ Required:
 
 Optional:
 
-- `ipv4_address` (String) The IPv4 address to allocate to the instance in the subnet, or `auto` to let the platform pick one (default: `auto`).
+- `ipv4_address` (String) The IPv4 address to allocate to the instance in the subnet, or `auto` to let the platform pick one (default: `auto`). Only applies to subnets with an IPv4 block ('inet4' or 'dual' address family).
 - `ipv6_address` (String) The IPv6 address to allocate to the instance in the subnet, or `auto` to let the platform pick one (default: `auto`). Only applies to subnets with an IPv6 block (`inet6` or `dual` address family).
 
 Read-Only:

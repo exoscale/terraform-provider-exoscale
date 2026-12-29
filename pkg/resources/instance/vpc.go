@@ -236,23 +236,25 @@ func describeVPCChanges(kept int, detach, attach []VPCInterfaceModel) string {
 		if v := allocated; !v.IsNull() && !v.IsUnknown() && v.ValueString() != "" {
 			return v.ValueString()
 		}
-		if v := requested; !v.IsNull() && !v.IsUnknown() && v.ValueString() != vpcIPAuto {
+		if v := requested; !v.IsNull() && !v.IsUnknown() {
 			return v.ValueString()
 		}
-		return vpcIPAuto
+		return ""
 	}
-	// The IPv6 address is only mentioned when there is one (or one is
-	// requested), most subnets having no IPv6 block. Likewise, the IPv4 one is
-	// left out when the interface is known to only have an IPv6 address.
+
 	addresses := func(m VPCInterfaceModel) string {
 		ipv4 := address(m.IPv4Address, m.IPv4AddressAllocated)
-		if ipv6 := address(m.IPv6Address, m.IPv6AddressAllocated); ipv6 != vpcIPAuto {
-			if ipv4 == vpcIPAuto && !m.IPv4AddressAllocated.IsUnknown() {
-				return ipv6
-			}
-			return ipv4 + ", " + ipv6
+		ipv6 := address(m.IPv6Address, m.IPv6AddressAllocated)
+		switch {
+		case ipv4 != "" && ipv6 != "":
+			return "(" + ipv4 + ", " + ipv6 + ")"
+		case ipv4 != "":
+			return "(" + ipv4 + ")"
+		case ipv6 != "":
+			return "(" + ipv6 + ")"
+		default:
+			return ""
 		}
-		return ipv4
 	}
 
 	reattached := map[string]bool{}
@@ -267,7 +269,7 @@ func describeVPCChanges(kept int, detach, attach []VPCInterfaceModel) string {
 	var lines []string
 	for _, d := range detach {
 		if !reattached[d.SubnetID.ValueString()] {
-			lines = append(lines, fmt.Sprintf("detach subnet %s (%s)", d.SubnetID.ValueString(), addresses(d)))
+			lines = append(lines, fmt.Sprintf("detach subnet %s %s", d.SubnetID.ValueString(), addresses(d)))
 		}
 	}
 	for i, a := range attach {
@@ -276,7 +278,7 @@ func describeVPCChanges(kept int, detach, attach []VPCInterfaceModel) string {
 			verb = "reattach"
 		}
 		lines = append(lines, fmt.Sprintf(
-			"%s subnet %s as interfaces[%d] (%s)",
+			"%s subnet %s as interfaces[%d] %s",
 			verb, a.SubnetID.ValueString(), kept+i, addresses(a),
 		))
 	}

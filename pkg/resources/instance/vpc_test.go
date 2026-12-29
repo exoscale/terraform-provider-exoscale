@@ -269,6 +269,7 @@ func TestDescribeVPCChangesIPv6(t *testing.T) {
 	)
 
 	v6Only := iface6("v6", "auto", "fd00::5")
+	v6Only.IPv4Address = types.StringNull()
 	v6Only.IPv4AddressAllocated = types.StringNull()
 
 	require.Equal(t,
