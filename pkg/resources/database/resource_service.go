@@ -736,6 +736,17 @@ func (r *ServiceResource) Delete(ctx context.Context, req resource.DeleteRequest
 	ctx = exoapi.WithEndpoint(ctx, exoapi.NewReqEndpoint(r.env, data.Zone.ValueString()))
 
 	switch data.Type.ValueString() {
+	case "kafka":
+		client, err := utils.SwitchClientZone(ctx, r.clientV3, v3.ZoneName(data.Zone.ValueString()))
+		if err != nil {
+			resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to init client, got error: %s", err))
+			return
+		}
+		if err := utils.Wait(ctx, client)(client.DeleteDBAASService(ctx, data.Id.ValueString())); err != nil {
+			resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to delete database service kafka, got error: %s", err))
+			return
+		}
+
 	case "clickhouse":
 		client, err := utils.SwitchClientZone(ctx, r.clientV3, v3.ZoneName(data.Zone.ValueString()))
 		if err != nil {

@@ -73,7 +73,7 @@ func CheckServiceDestroy(dbType, name string) resource.TestCheckFunc {
 		case "grafana":
 			_, serviceErr = client.GetDbaasServiceGrafanaWithResponse(ctx, oapi.DbaasServiceName(name))
 		case "kafka":
-			_, serviceErr = client.GetDbaasServiceKafkaWithResponse(ctx, oapi.DbaasServiceName(name))
+			_, serviceErr = clientV3.GetDBAASServiceKafka(ctxV3, name)
 		case "mysql":
 			_, serviceErr = client.GetDbaasServiceMysqlWithResponse(ctx, oapi.DbaasServiceName(name))
 		case "pg":

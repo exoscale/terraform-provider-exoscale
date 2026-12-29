@@ -9,6 +9,7 @@ BUG FIXES:
 
 IMPROVEMENTS:
 
+- `exoscale_dbaas`: Kafka operations wait for API operation completion and include API failure details in errors.
 - docs: clearify dbaas opensearch version attribute (#681)
 - Local acceptance testing made more flexible
 

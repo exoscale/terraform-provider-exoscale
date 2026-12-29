@@ -11,7 +11,8 @@ import (
 	"testing"
 	"time"
 
-	exoscale "github.com/exoscale/egoscale/v2"
+	v3 "github.com/exoscale/egoscale/v3"
+	"github.com/exoscale/egoscale/v3/credentials"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -41,6 +42,7 @@ func TestKafkaVersionUpdate(t *testing.T) {
 		{name: "no changes", version: types.StringValue("4.2"), wantVersion: "4.2"},
 		{name: "API rejects upgrade", version: types.StringValue("4.3"), putStatus: http.StatusBadRequest, wantError: "Client Error", wantVersion: "4.2", wantRequest: true},
 		{name: "operation fails", version: types.StringValue("4.3"), operation: `{"state":"failure","message":"upgrade rejected"}`, wantError: "upgrade rejected", wantVersion: "4.2", wantRequest: true},
+		{name: "non-version operation fails", version: types.StringValue("4.2"), auth: true, operation: `{"state":"failure","message":"settings rejected"}`, wantError: "settings rejected", wantVersion: "4.2", wantRequest: true},
 		{name: "operation has no state", version: types.StringValue("4.3"), operation: `{}`, wantError: "no state", wantVersion: "4.2", wantRequest: true},
 		{name: "pending operation has no ID", version: types.StringValue("4.3"), operation: `{"state":"pending"}`, wantError: "no ID", wantVersion: "4.2", wantRequest: true},
 		{name: "service read fails", version: types.StringValue("4.3"), readStatus: http.StatusServiceUnavailable, wantError: "Client Error", wantVersion: "4.2", wantRequest: true},
@@ -103,7 +105,7 @@ func TestKafkaVersionUpdate(t *testing.T) {
 				}
 			}))
 			defer server.Close()
-			client, err := exoscale.NewClient("EXOtest", "test-secret", exoscale.ClientOptWithAPIEndpoint(server.URL), exoscale.ClientOptWithHTTPClient(server.Client()))
+			client, err := v3.NewClient(credentials.NewStaticCredentials("EXOtest", "test-secret"), v3.ClientOptWithEndpoint(v3.Endpoint(server.URL+"/v2")), v3.ClientOptWithHTTPClient(server.Client()))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -126,7 +128,7 @@ func TestKafkaVersionUpdate(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), timeout)
 			defer cancel()
 			var diagnostics diag.Diagnostics
-			(&ServiceResource{client: client}).updateKafka(ctx, &state, &plan, &diagnostics)
+			(&ServiceResource{clientV3: client}).updateKafka(ctx, &state, &plan, &diagnostics)
 			if tc.wantError != "" {
 				if !diagnostics.HasError() || !strings.Contains(fmt.Sprint(diagnostics), tc.wantError) {
 					t.Fatalf("expected error containing %q, got %v", tc.wantError, diagnostics)
@@ -149,6 +151,9 @@ func TestKafkaVersionUpdate(t *testing.T) {
 				t.Fatalf("PUT count = %d, want 1", len(bodies))
 			}
 			body := bodies[0]
+			if _, ok := body["ip-filter"]; ok {
+				t.Errorf("unchanged filter sent during upgrade: %v", body)
+			}
 			if tc.version.IsNull() || tc.version.IsUnknown() || tc.version.ValueString() == "4.2" {
 				if _, ok := body["version"]; ok {
 					t.Errorf("unchanged or unknown version sent: %v", body)
