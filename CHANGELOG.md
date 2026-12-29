@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+FEATURES:
+
+- New `exoscale_dbaas_pg_read_replica` resource: a read replica of a PostgreSQL service, in the same zone or another one. A replica promoted outside Terraform is dropped from the state, never destroyed. (#511)
+
 BUG FIXES:
 
 - `exoscale_dbaas`: avoid inconsistent results after apply when removing `ip_filter` by marking `updated_at` and other recomputed attributes unknown in the plan.
