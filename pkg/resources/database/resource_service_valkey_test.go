@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
 	"strconv"
 	"strings"
 	"testing"
@@ -35,6 +36,9 @@ type TemplateModelValkey struct {
 
 	IpFilter       []string
 	ValkeySettings string
+
+	ForkFromService    string
+	RecoveryBackupName string
 }
 
 func testResourceValkey(t *testing.T) {
@@ -58,6 +62,8 @@ func testResourceValkey(t *testing.T) {
 	dataCreate.MaintenanceDow = "monday"
 	dataCreate.MaintenanceTime = "01:23:00"
 	dataCreate.IpFilter = []string{"1.2.3.4/32"}
+	dataCreate.ForkFromService = os.Getenv("EXOSCALE_TEST_VALKEY_FORK_FROM_SERVICE")
+	dataCreate.RecoveryBackupName = os.Getenv("EXOSCALE_TEST_VALKEY_RECOVERY_BACKUP_NAME")
 	dataCreate.ValkeySettings = strconv.Quote(`{"active_expire_effort":1,"frequent_snapshots":true,"io_threads":1,"lfu_decay_time":1,"lfu_log_factor":10,"maxmemory_policy":"noeviction","persistence":"rdb","ssl":true,"timeout":300}`)
 	buf := &bytes.Buffer{}
 	err = tpl.Execute(buf, &dataCreate)
@@ -96,6 +102,15 @@ func testResourceValkey(t *testing.T) {
 					resource.TestCheckResourceAttrSet(fullResourceName, "updated_at"),
 					resource.TestCheckResourceAttrSet(fullResourceName, "uri"),
 					checkURIWellFormed(fullResourceName),
+					func(s *terraform.State) error {
+						if dataCreate.ForkFromService == "" {
+							return nil
+						}
+						return resource.ComposeTestCheckFunc(
+							resource.TestCheckResourceAttr(fullResourceName, "valkey.fork_from_service", dataCreate.ForkFromService),
+							resource.TestCheckResourceAttr(fullResourceName, "valkey.recovery_backup_name", dataCreate.RecoveryBackupName),
+						)(s)
+					},
 				),
 			},
 			{

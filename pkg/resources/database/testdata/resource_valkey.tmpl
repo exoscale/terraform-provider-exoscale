@@ -13,6 +13,14 @@ resource "exoscale_database" {{ .ResourceName }} {
   {{- end }}
   termination_protection = {{- .TerminationProtection }}
   valkey = {
+    {{- if .ForkFromService }}
+    fork_from_service = "{{ .ForkFromService }}"
+    {{- end }}
+
+    {{- if .RecoveryBackupName }}
+    recovery_backup_name = "{{ .RecoveryBackupName }}"
+    {{- end }}
+
     {{- if .IpFilter }}
     ip_filter = [
     {{- range $k,$v := .IpFilter }}

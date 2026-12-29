@@ -9,6 +9,7 @@ BUG FIXES:
 
 IMPROVEMENTS:
 
+- `exoscale_dbaas`: new `valkey.fork_from_service` and `valkey.recovery_backup_name` attributes, to create a Valkey service as a fork of another one, optionally from a given backup. Changing them replaces the service.
 - docs: clearify dbaas opensearch version attribute (#681)
 - Local acceptance testing made more flexible
 - `exoscale_iam_api_key` resource: migrate to egoscale v3.
