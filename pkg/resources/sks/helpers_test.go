@@ -11,7 +11,6 @@ import (
 
 	egoscale "github.com/exoscale/egoscale/v3"
 	"github.com/exoscale/egoscale/v3/credentials"
-	"github.com/exoscale/terraform-provider-exoscale/pkg/utils"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
@@ -324,7 +323,7 @@ func TestCheckCPUManagerPolicy(t *testing.T) {
 
 	ctx := context.Background()
 
-	cpuManager := func(policy string, policyOptions ...string) types.Object {
+	cpuManager := func(policy types.String, policyOptions ...string) types.Object {
 		var options types.Set
 		if len(policyOptions) == 0 {
 			options = types.SetNull(types.StringType)
@@ -335,7 +334,7 @@ func TestCheckCPUManagerPolicy(t *testing.T) {
 		}
 
 		obj, diags := types.ObjectValueFrom(ctx, cpuManagerAttrTypes(), cpuManagerModel{
-			Policy:          types.StringValue(policy),
+			Policy:          policy,
 			PolicyOptions:   options,
 			ReconcilePeriod: types.StringNull(),
 		})
@@ -343,9 +342,9 @@ func TestCheckCPUManagerPolicy(t *testing.T) {
 		return obj
 	}
 
-	reserved := func(cpu string) types.Object {
+	reserved := func(cpu types.String) types.Object {
 		obj, diags := types.ObjectValueFrom(ctx, reservedResourcesAttrTypes(), reservedResourcesModel{
-			CPU:              utils.OptionalString(cpu),
+			CPU:              cpu,
 			EphemeralStorage: types.StringNull(),
 			Memory:           types.StringNull(),
 		})
@@ -366,38 +365,48 @@ func TestCheckCPUManagerPolicy(t *testing.T) {
 		},
 		{
 			name:       "none policy without reservation",
-			cpuManager: cpuManager("none"),
+			cpuManager: cpuManager(types.StringValue("none")),
 		},
 		{
 			name:       "none policy with policy options",
-			cpuManager: cpuManager("none", "distribute-cpus-across-numa"),
+			cpuManager: cpuManager(types.StringValue("none"), "distribute-cpus-across-numa"),
+			expectErr:  true,
+		},
+		{
+			name:       "null policy with policy options",
+			cpuManager: cpuManager(types.StringNull(), "full-pcpus-only"),
 			expectErr:  true,
 		},
 		{
 			name:         "static policy with kube_reserved cpu",
-			cpuManager:   cpuManager("static"),
-			kubeReserved: reserved("200m"),
+			cpuManager:   cpuManager(types.StringValue("static")),
+			kubeReserved: reserved(types.StringValue("200m")),
 		},
 		{
 			name:           "static policy with system_reserved cpu",
-			cpuManager:     cpuManager("static"),
-			systemReserved: reserved("100m"),
+			cpuManager:     cpuManager(types.StringValue("static")),
+			systemReserved: reserved(types.StringValue("100m")),
 		},
 		{
 			name:         "static policy with policy options and reservation",
-			cpuManager:   cpuManager("static", "full-pcpus-only"),
-			kubeReserved: reserved("200m"),
+			cpuManager:   cpuManager(types.StringValue("static"), "full-pcpus-only"),
+			kubeReserved: reserved(types.StringValue("200m")),
 		},
 		{
 			name:       "static policy without reservation",
-			cpuManager: cpuManager("static"),
+			cpuManager: cpuManager(types.StringValue("static")),
 			expectErr:  true,
 		},
 		{
 			name:         "static policy with memory-only reservation",
-			cpuManager:   cpuManager("static"),
-			kubeReserved: reserved(""),
+			cpuManager:   cpuManager(types.StringValue("static")),
+			kubeReserved: reserved(types.StringNull()),
 			expectErr:    true,
+		},
+		{
+			name:         "static policy with unknown kube_reserved cpu",
+			cpuManager:   cpuManager(types.StringValue("static")),
+			kubeReserved: reserved(types.StringUnknown()),
 		},
 	}
 

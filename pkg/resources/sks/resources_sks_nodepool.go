@@ -1420,11 +1420,7 @@ func checkCPUManagerPolicy(ctx context.Context, m ResourceNodepoolModel, diags *
 		return
 	}
 
-	if block.Policy.IsNull() || block.Policy.IsUnknown() {
-		return
-	}
-
-	if block.Policy.ValueString() != string(exoscale.CPUManagerPolicyStatic) {
+	if block.Policy.ValueString() != string(exoscale.CPUManagerPolicyStatic) || block.Policy.IsNull() || block.Policy.IsUnknown() {
 		if !block.PolicyOptions.IsNull() && !block.PolicyOptions.IsUnknown() && len(block.PolicyOptions.Elements()) > 0 {
 			diags.AddError(
 				`invalid CPU manager policy options`,
@@ -1455,7 +1451,7 @@ func checkCPUManagerPolicy(ctx context.Context, m ResourceNodepoolModel, diags *
 		if diags.HasError() {
 			return
 		}
-		if !rr.CPU.IsUnknown() && rr.CPU.ValueString() != "" {
+		if rr.CPU.IsUnknown() || rr.CPU.ValueString() != "" {
 			return
 		}
 	}
@@ -1484,8 +1480,8 @@ func checkEmptyBlocks(m ResourceNodepoolModel, diags *diag.Diagnostics) {
 		}
 
 		allNull := true
-		for _, attr := range block.obj.Attributes() {
-			if !attr.IsNull() {
+		for _, blockAttr := range block.obj.Attributes() {
+			if !blockAttr.IsNull() {
 				allNull = false
 				break
 			}

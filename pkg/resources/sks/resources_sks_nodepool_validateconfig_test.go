@@ -80,6 +80,11 @@ func TestResourceNodepoolValidateConfig(t *testing.T) {
 			wantError: true,
 		},
 		{
+			name:      "missing policy with policy options",
+			values:    map[string]tftypes.Value{"cpu_manager": cpuManager(nil, tftypes.NewValue(tftypes.String, "full-pcpus-only"))},
+			wantError: true,
+		},
+		{
 			name:      "static policy without reservation",
 			values:    map[string]tftypes.Value{"cpu_manager": cpuManager("static")},
 			wantError: true,
@@ -112,6 +117,13 @@ func TestResourceNodepoolValidateConfig(t *testing.T) {
 				"kube_reserved": reserved(kubeReservedType, nil, "512Mi"),
 			},
 			wantError: true,
+		},
+		{
+			name: "static policy with unknown kube_reserved cpu",
+			values: map[string]tftypes.Value{
+				"cpu_manager":   cpuManager("static"),
+				"kube_reserved": reserved(kubeReservedType, tftypes.UnknownValue, nil),
+			},
 		},
 		{
 			name:      "empty cpu_manager block",
