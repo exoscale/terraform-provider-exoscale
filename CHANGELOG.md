@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+FEATURES:
+
+- `exoscale_iam_api_key` resource: new write-only `secret_wo` attribute, to create the API key with a customer-provided secret kept out of the Terraform state, and `secret_wo_version` to rotate it (requires Terraform 1.11+ or OpenTofu 1.11+).
+
 BUG FIXES:
 
 - `exoscale_dbaas`: avoid inconsistent results after apply when removing `ip_filter` by marking `updated_at` and other recomputed attributes unknown in the plan.
