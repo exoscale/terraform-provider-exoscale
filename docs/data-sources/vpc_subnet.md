@@ -50,6 +50,7 @@ directory for complete configuration examples.
 - `address_space` (String) The Subnet address space.
 - `description` (String) The Subnet description.
 - `ipv4_block` (String) The Subnet IPv4 CIDR.
+- `ipv6_block` (String) The Subnet IPv6 CIDR.
 - `labels` (Map of String) A map of key/value labels.
 
 <a id="nestedblock--timeouts"></a>

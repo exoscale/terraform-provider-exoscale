@@ -109,4 +109,7 @@ jobs:
           PKGS: ${{ needs.affected.outputs.pkgs }}
           EXOSCALE_API_KEY: ${{ secrets.EXOSCALE_API_KEY }}
           EXOSCALE_API_SECRET: ${{ secrets.EXOSCALE_API_SECRET }}
+          # The CI organization is enrolled in the private betas,
+          # whose acceptance tests are skipped without this flag.
+          EXOSCALE_TEST_BETA_FEATURES: "1"
           EXTRA_ARGS: ${{ inputs.test_run_pattern != '' && format('-parallel=3 -count=1 -failfast -run={0}', inputs.test_run_pattern) || '' }}

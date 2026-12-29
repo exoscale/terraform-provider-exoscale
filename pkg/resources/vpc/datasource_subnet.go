@@ -38,6 +38,7 @@ type DataSourceSubnetModel struct {
 	Zone          types.String `tfsdk:"zone"`
 	Description   types.String `tfsdk:"description"`
 	IPv4Block     types.String `tfsdk:"ipv4_block"`
+	IPv6Block     types.String `tfsdk:"ipv6_block"`
 	AddressFamily types.String `tfsdk:"address_family"`
 	AddressSpace  types.String `tfsdk:"address_space"`
 	Labels        types.Map    `tfsdk:"labels"`
@@ -97,6 +98,11 @@ func (d *DataSourceSubnet) Schema(ctx context.Context, req datasource.SchemaRequ
 			"ipv4_block": schema.StringAttribute{
 				Description:         "The Subnet IPv4 CIDR.",
 				MarkdownDescription: "The Subnet IPv4 CIDR.",
+				Computed:            true,
+			},
+			"ipv6_block": schema.StringAttribute{
+				Description:         "The Subnet IPv6 CIDR.",
+				MarkdownDescription: "The Subnet IPv6 CIDR.",
 				Computed:            true,
 			},
 			"address_family": schema.StringAttribute{
@@ -204,7 +210,8 @@ func (d *DataSourceSubnet) Read(ctx context.Context, req datasource.ReadRequest,
 		Name:          types.StringValue(subnet.Name),
 		Zone:          state.Zone,
 		Description:   types.StringValue(subnet.Description),
-		IPv4Block:     types.StringValue(subnet.Ipv4Block),
+		IPv4Block:     optionalStringValue(subnet.Ipv4Block),
+		IPv6Block:     optionalStringValue(subnet.Ipv6Block),
 		AddressFamily: types.StringValue(string(subnet.Addressfamily)),
 		AddressSpace:  types.StringValue(string(subnet.AddressSpace)),
 		Timeouts:      state.Timeouts,
