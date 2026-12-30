@@ -4,11 +4,13 @@
 
 BUG FIXES:
 
+- `exoscale_dbaas`: send Kafka version changes to the API and wait for the upgraded service to be running before completing the update.
 - `exoscale_dbaas`: avoid inconsistent results after apply when removing `ip_filter` by marking `updated_at` and other recomputed attributes unknown in the plan.
 - `exoscale_block_storage_volume_snapshot`: a snapshot deleted outside of Terraform is now removed from the state, it used to make every plan fail.
 
 IMPROVEMENTS:
 
+- `exoscale_dbaas`: Kafka operations wait for API operation completion and include API failure details in errors.
 - docs: clearify dbaas opensearch version attribute (#681)
 - Local acceptance testing made more flexible
 - `exoscale_iam_api_key` resource: migrate to egoscale v3.
