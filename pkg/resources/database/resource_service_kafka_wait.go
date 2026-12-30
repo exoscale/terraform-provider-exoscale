@@ -21,7 +21,7 @@ func waitKafkaOperation(ctx context.Context, client *v3.Client, operation *v3.Op
 	return utils.Wait(ctx, client)(operation, nil)
 }
 
-func waitKafkaService(ctx context.Context, client *v3.Client, name, version string) (*kafkaService, error) {
+func waitKafkaService(ctx context.Context, client *v3.Client, name, version string) (*v3.DBAASServiceKafka, error) {
 	ticker := time.NewTicker(2 * time.Second)
 	defer ticker.Stop()
 	for {

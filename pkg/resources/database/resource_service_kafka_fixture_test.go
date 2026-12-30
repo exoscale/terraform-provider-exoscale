@@ -76,11 +76,11 @@ func kafkaTestResource(t *testing.T, handle func(http.ResponseWriter, *http.Requ
 
 func kafkaTestModel(t *testing.T) ServiceResourceModel {
 	t.Helper()
-	var service kafkaService
+	var service v3.DBAASServiceKafka
 	if err := json.Unmarshal([]byte(kafkaTestService), &service); err != nil {
 		t.Fatal(err)
 	}
-	settings := func(value *map[string]any) types.String {
+	settings := func(value any) types.String {
 		body, err := json.Marshal(value)
 		if err != nil {
 			t.Fatal(err)

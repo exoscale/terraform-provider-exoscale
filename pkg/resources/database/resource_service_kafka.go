@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/http"
 	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/setvalidator"
@@ -108,11 +107,9 @@ func (r *ServiceResource) createKafka(ctx context.Context, data *ServiceResource
 		diagnostics.AddError("Client Error", fmt.Sprintf("Unable to init client, got error: %s", err))
 		return
 	}
-	service := kafkaCreateRequest{
-		CreateDBAASServiceKafkaRequest: v3.CreateDBAASServiceKafkaRequest{
-			Plan:                  data.Plan.ValueString(),
-			TerminationProtection: data.TerminationProtection.ValueBoolPointer(),
-		},
+	service := v3.CreateDBAASServiceKafkaRequest{
+		Plan:                  data.Plan.ValueString(),
+		TerminationProtection: data.TerminationProtection.ValueBoolPointer(),
 	}
 
 	if !data.MaintenanceDOW.IsUnknown() && !data.MaintenanceTime.IsUnknown() {
@@ -128,7 +125,7 @@ func (r *ServiceResource) createKafka(ctx context.Context, data *ServiceResource
 		service.SchemaRegistryEnabled = data.Kafka.EnableSchemaRegistry.ValueBoolPointer()
 
 		if !data.Kafka.Version.IsUnknown() {
-			service.Version = data.Kafka.Version.ValueStringPointer()
+			service.Version = data.Kafka.Version.ValueString()
 		}
 
 		if !data.Kafka.EnableCertAuth.IsUnknown() || !data.Kafka.EnableSASLAuth.IsUnknown() {
@@ -148,7 +145,7 @@ func (r *ServiceResource) createKafka(ctx context.Context, data *ServiceResource
 				}
 			}
 
-			service.IpFilter = &obj
+			service.IPFilter = obj
 		}
 
 		settingsSchema, err := getKafkaSettingsSchema(ctx, client)
@@ -158,44 +155,36 @@ func (r *ServiceResource) createKafka(ctx context.Context, data *ServiceResource
 		}
 
 		if !data.Kafka.Settings.IsUnknown() {
-			obj, err := validateSettings(data.Kafka.Settings.ValueString(), settingsSchema["kafka"])
-			if err != nil {
+			if err := validateKafkaSettings(data.Kafka.Settings.ValueString(), settingsSchema.Kafka, &service.KafkaSettings); err != nil {
 				diagnostics.AddError("Validation error", fmt.Sprintf("invalid settings: %s", err))
 				return
 			}
-			service.KafkaSettings = &obj
 		}
 
 		if !data.Kafka.ConnectSettings.IsUnknown() {
-			obj, err := validateSettings(data.Kafka.ConnectSettings.ValueString(), settingsSchema["kafka-connect"])
-			if err != nil {
+			if err := validateKafkaSettings(data.Kafka.ConnectSettings.ValueString(), settingsSchema.KafkaConnect, &service.KafkaConnectSettings); err != nil {
 				diagnostics.AddError("Validation error", fmt.Sprintf("invalid Kafka Connect settings: %s", err))
 				return
 			}
-			service.KafkaConnectSettings = &obj
 		}
 
 		if !data.Kafka.RestSettings.IsUnknown() {
-			obj, err := validateSettings(data.Kafka.RestSettings.ValueString(), settingsSchema["kafka-rest"])
-			if err != nil {
+			if err := validateKafkaSettings(data.Kafka.RestSettings.ValueString(), settingsSchema.KafkaRest, &service.KafkaRestSettings); err != nil {
 				diagnostics.AddError("Validation error", fmt.Sprintf("invalid Kafka REST settings: %s", err))
 				return
 			}
-			service.KafkaRestSettings = &obj
 		}
 
 		if !data.Kafka.SchemaRegistrySettings.IsUnknown() {
-			obj, err := validateSettings(data.Kafka.SchemaRegistrySettings.ValueString(), settingsSchema["schema-registry"])
-			if err != nil {
+			if err := validateKafkaSettings(data.Kafka.SchemaRegistrySettings.ValueString(), settingsSchema.SchemaRegistry, &service.SchemaRegistrySettings); err != nil {
 				diagnostics.AddError("Validation error", fmt.Sprintf("invalid Schema Registry settings: %s", err))
 				return
 			}
-			service.SchemaRegistrySettings = &obj
 		}
 	}
 
-	var operation *v3.Operation
-	if err := requestKafka(ctx, client, http.MethodPost, data.Name.ValueString(), service, &operation); err != nil {
+	operation, err := client.CreateDBAASServiceKafka(ctx, data.Name.ValueString(), service)
+	if err != nil {
 		diagnostics.AddError("Client Error", fmt.Sprintf("Unable to create database service kafka, got error: %s", err))
 		return
 	}
@@ -228,7 +217,7 @@ func (r *ServiceResource) createKafka(ctx context.Context, data *ServiceResource
 	data.State = types.StringValue(string(apiService.State))
 	data.UpdatedAt = types.StringValue(apiService.UpdatedAT.String())
 
-	uri, err := uriWitoutCreds(apiService.URI)
+	uri, err := kafkaURI(apiService.URI)
 	if err != nil {
 		diagnostics.AddError(err.Error(), "")
 		return
@@ -374,7 +363,7 @@ func (r *ServiceResource) readKafka(ctx context.Context, data *ServiceResourceMo
 	data.State = types.StringValue(string(apiService.State))
 	data.TerminationProtection = types.BoolPointerValue(apiService.TerminationProtection)
 	data.UpdatedAt = types.StringValue(apiService.UpdatedAT.String())
-	uri, err := uriWitoutCreds(apiService.URI)
+	uri, err := kafkaURI(apiService.URI)
 	if err != nil {
 		diagnostics.AddError(err.Error(), "")
 		return
@@ -475,7 +464,7 @@ func (r *ServiceResource) updateKafka(ctx context.Context, stateData *ServiceRes
 		diagnostics.AddError("Client Error", fmt.Sprintf("Unable to init client, got error: %s", err))
 		return
 	}
-	service := kafkaUpdateRequest{}
+	service := v3.UpdateDBAASServiceKafkaRequest{}
 
 	if (!planData.MaintenanceDOW.Equal(stateData.MaintenanceDOW) && !planData.MaintenanceDOW.IsUnknown()) ||
 		(!planData.MaintenanceTime.Equal(stateData.MaintenanceTime) && !planData.MaintenanceTime.IsUnknown()) {
@@ -489,7 +478,7 @@ func (r *ServiceResource) updateKafka(ctx context.Context, stateData *ServiceRes
 	}
 
 	if !planData.Plan.Equal(stateData.Plan) {
-		service.Plan = planData.Plan.ValueStringPointer()
+		service.Plan = planData.Plan.ValueString()
 		stateData.Plan = planData.Plan
 		updated = true
 	}
@@ -506,7 +495,7 @@ func (r *ServiceResource) updateKafka(ctx context.Context, stateData *ServiceRes
 		}
 
 		if !planData.Kafka.Version.IsNull() && !planData.Kafka.Version.IsUnknown() && !planData.Kafka.Version.Equal(stateData.Kafka.Version) {
-			service.Version = planData.Kafka.Version.ValueStringPointer()
+			service.Version = planData.Kafka.Version.ValueString()
 			updated = true
 		}
 
@@ -519,7 +508,7 @@ func (r *ServiceResource) updateKafka(ctx context.Context, stateData *ServiceRes
 					return
 				}
 			}
-			service.IpFilter = &obj
+			service.IPFilter = obj
 			stateData.Kafka.IpFilter = planData.Kafka.IpFilter
 			updated = true
 		}
@@ -560,12 +549,10 @@ func (r *ServiceResource) updateKafka(ctx context.Context, stateData *ServiceRes
 
 		if !planData.Kafka.Settings.Equal(stateData.Kafka.Settings) {
 			if planData.Kafka.Settings.ValueString() != "" {
-				obj, err := validateSettings(planData.Kafka.Settings.ValueString(), settingsSchema["kafka"])
-				if err != nil {
+				if err := validateKafkaSettings(planData.Kafka.Settings.ValueString(), settingsSchema.Kafka, &service.KafkaSettings); err != nil {
 					diagnostics.AddError("Validation error", fmt.Sprintf("invalid Kafka settings: %s", err))
 					return
 				}
-				service.KafkaSettings = &obj
 			}
 			stateData.Kafka.Settings = planData.Kafka.Settings
 			updated = true
@@ -573,12 +560,10 @@ func (r *ServiceResource) updateKafka(ctx context.Context, stateData *ServiceRes
 
 		if !planData.Kafka.ConnectSettings.Equal(stateData.Kafka.ConnectSettings) {
 			if planData.Kafka.ConnectSettings.ValueString() != "" {
-				obj, err := validateSettings(planData.Kafka.ConnectSettings.ValueString(), settingsSchema["kafka-connect"])
-				if err != nil {
+				if err := validateKafkaSettings(planData.Kafka.ConnectSettings.ValueString(), settingsSchema.KafkaConnect, &service.KafkaConnectSettings); err != nil {
 					diagnostics.AddError("Validation error", fmt.Sprintf("invalid Kafka Connect settings: %s", err))
 					return
 				}
-				service.KafkaConnectSettings = &obj
 			}
 			stateData.Kafka.ConnectSettings = planData.Kafka.ConnectSettings
 			updated = true
@@ -586,12 +571,10 @@ func (r *ServiceResource) updateKafka(ctx context.Context, stateData *ServiceRes
 
 		if !planData.Kafka.RestSettings.Equal(stateData.Kafka.RestSettings) {
 			if planData.Kafka.RestSettings.ValueString() != "" {
-				obj, err := validateSettings(planData.Kafka.RestSettings.ValueString(), settingsSchema["kafka-rest"])
-				if err != nil {
+				if err := validateKafkaSettings(planData.Kafka.RestSettings.ValueString(), settingsSchema.KafkaRest, &service.KafkaRestSettings); err != nil {
 					diagnostics.AddError("Validation error", fmt.Sprintf("invalid Kafka settings: %s", err))
 					return
 				}
-				service.KafkaRestSettings = &obj
 			}
 			stateData.Kafka.RestSettings = planData.Kafka.RestSettings
 			updated = true
@@ -599,12 +582,10 @@ func (r *ServiceResource) updateKafka(ctx context.Context, stateData *ServiceRes
 
 		if !planData.Kafka.SchemaRegistrySettings.Equal(stateData.Kafka.SchemaRegistrySettings) {
 			if planData.Kafka.SchemaRegistrySettings.ValueString() != "" {
-				obj, err := validateSettings(planData.Kafka.SchemaRegistrySettings.ValueString(), settingsSchema["schema-registry"])
-				if err != nil {
+				if err := validateKafkaSettings(planData.Kafka.SchemaRegistrySettings.ValueString(), settingsSchema.SchemaRegistry, &service.SchemaRegistrySettings); err != nil {
 					diagnostics.AddError("Validation error", fmt.Sprintf("invalid Kafka settings: %s", err))
 					return
 				}
-				service.SchemaRegistrySettings = &obj
 			}
 			stateData.Kafka.SchemaRegistrySettings = planData.Kafka.SchemaRegistrySettings
 			updated = true
@@ -616,8 +597,8 @@ func (r *ServiceResource) updateKafka(ctx context.Context, stateData *ServiceRes
 		return
 	}
 
-	var operation *v3.Operation
-	if err := requestKafka(ctx, client, http.MethodPut, planData.Id.ValueString(), service, &operation); err != nil {
+	operation, err := client.UpdateDBAASServiceKafka(ctx, planData.Id.ValueString(), service)
+	if err != nil {
 		diagnostics.AddError("Client Error", fmt.Sprintf("Unable to update database service kafka, got error: %s", err))
 		return
 	}
@@ -626,9 +607,9 @@ func (r *ServiceResource) updateKafka(ctx context.Context, stateData *ServiceRes
 		return
 	}
 
-	var apiService *kafkaService
-	if service.Version != nil {
-		apiService, err = waitKafkaService(ctx, client, stateData.Id.ValueString(), *service.Version)
+	var apiService *v3.DBAASServiceKafka
+	if service.Version != "" {
+		apiService, err = waitKafkaService(ctx, client, stateData.Id.ValueString(), service.Version)
 	} else {
 		apiService, err = getKafkaService(ctx, client, stateData.Id.ValueString())
 	}
@@ -636,7 +617,7 @@ func (r *ServiceResource) updateKafka(ctx context.Context, stateData *ServiceRes
 		diagnostics.AddError("Client Error", fmt.Sprintf("Unable to read updated database service kafka: %s", err))
 		return
 	}
-	if service.Version != nil {
+	if service.Version != "" {
 		stateData.Kafka.Version = planData.Kafka.Version
 	}
 
@@ -645,7 +626,7 @@ func (r *ServiceResource) updateKafka(ctx context.Context, stateData *ServiceRes
 	stateData.NodeMemory = types.Int64Value(apiService.NodeMemory)
 	stateData.Nodes = types.Int64Value(apiService.NodeCount)
 	stateData.State = types.StringValue(string(apiService.State))
-	uri, err := uriWitoutCreds(apiService.URI)
+	uri, err := kafkaURI(apiService.URI)
 	if err != nil {
 		diagnostics.AddError(err.Error(), "")
 		return

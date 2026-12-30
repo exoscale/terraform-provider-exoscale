@@ -3714,6 +3714,17 @@ type JSONSchemaKafkaAuditLog struct {
 	IncludeDenials *bool `json:"include_denials,omitempty"`
 	// user_operations records individual Kafka API calls (produce, fetch, etc.). user_activity records higher-level user actions.
 	RecordType JSONSchemaKafkaAuditLogRecordType `json:"record_type,omitempty"`
+	jsonFields *jsonFields                       `json:"-"`
+}
+
+func (v JSONSchemaKafkaAuditLog) MarshalJSON() ([]byte, error) {
+	type plain JSONSchemaKafkaAuditLog
+	return marshalJSONFields(plain(v), v.jsonFields)
+}
+
+func (v *JSONSchemaKafkaAuditLog) UnmarshalJSON(data []byte) error {
+	type plain JSONSchemaKafkaAuditLog
+	return unmarshalJSONFields(data, (*plain)(v), &v.jsonFields)
 }
 
 type JSONSchemaKafkaCompressionType string
@@ -3738,7 +3749,18 @@ type JSONSchemaKafkaLogCleanupAndCompaction struct {
 	// The minimum time a message will remain uncompacted in the log. Only applicable for logs that are being compacted.
 	LogCleanerMinCompactionLagMS int `json:"log_cleaner_min_compaction_lag_ms,omitempty" validate:"omitempty,gte=0,lte=9.223372036854776e+18"`
 	// The default cleanup policy for segments beyond the retention window
-	LogCleanupPolicy string `json:"log_cleanup_policy,omitempty"`
+	LogCleanupPolicy string      `json:"log_cleanup_policy,omitempty"`
+	jsonFields       *jsonFields `json:"-"`
+}
+
+func (v JSONSchemaKafkaLogCleanupAndCompaction) MarshalJSON() ([]byte, error) {
+	type plain JSONSchemaKafkaLogCleanupAndCompaction
+	return marshalJSONFields(plain(v), v.jsonFields)
+}
+
+func (v *JSONSchemaKafkaLogCleanupAndCompaction) UnmarshalJSON(data []byte) error {
+	type plain JSONSchemaKafkaLogCleanupAndCompaction
+	return unmarshalJSONFields(data, (*plain)(v), &v.jsonFields)
 }
 
 type JSONSchemaKafkaLogMessageTimestampType string
@@ -3883,7 +3905,18 @@ type JSONSchemaKafka struct {
 	// The interval at which to remove transactions that have expired due to transactional.id.expiration.ms passing (defaults to 3600000 (1 hour)).
 	TransactionRemoveExpiredTransactionCleanupIntervalMS int `json:"transaction_remove_expired_transaction_cleanup_interval_ms,omitempty" validate:"omitempty,gte=600000,lte=3.6e+06"`
 	// The transaction topic segment bytes should be kept relatively small in order to facilitate faster log compaction and cache loads (defaults to 104857600 (100 mebibytes)).
-	TransactionStateLogSegmentBytes int `json:"transaction_state_log_segment_bytes,omitempty" validate:"omitempty,gte=1.048576e+06,lte=2.147483647e+09"`
+	TransactionStateLogSegmentBytes int         `json:"transaction_state_log_segment_bytes,omitempty" validate:"omitempty,gte=1.048576e+06,lte=2.147483647e+09"`
+	jsonFields                      *jsonFields `json:"-"`
+}
+
+func (v JSONSchemaKafka) MarshalJSON() ([]byte, error) {
+	type plain JSONSchemaKafka
+	return marshalJSONFields(plain(v), v.jsonFields)
+}
+
+func (v *JSONSchemaKafka) UnmarshalJSON(data []byte) error {
+	type plain JSONSchemaKafka
+	return unmarshalJSONFields(data, (*plain)(v), &v.jsonFields)
 }
 
 type JSONSchemaKafkaConnectConnectorClientConfigOverridePolicy string
@@ -3952,7 +3985,18 @@ type JSONSchemaKafkaConnect struct {
 	// The maximum delay that is scheduled in order to wait for the return of one or more departed workers before rebalancing and reassigning their connectors and tasks to the group. During this period the connectors and tasks of the departed workers remain unassigned. Defaults to 5 minutes.
 	ScheduledRebalanceMaxDelayMS int `json:"scheduled_rebalance_max_delay_ms,omitempty" validate:"omitempty,gte=0,lte=600000"`
 	// The timeout in milliseconds used to detect failures when using Kafka’s group management facilities (defaults to 10000).
-	SessionTimeoutMS int `json:"session_timeout_ms,omitempty" validate:"omitempty,gte=1,lte=2.147483647e+09"`
+	SessionTimeoutMS int         `json:"session_timeout_ms,omitempty" validate:"omitempty,gte=1,lte=2.147483647e+09"`
+	jsonFields       *jsonFields `json:"-"`
+}
+
+func (v JSONSchemaKafkaConnect) MarshalJSON() ([]byte, error) {
+	type plain JSONSchemaKafkaConnect
+	return marshalJSONFields(plain(v), v.jsonFields)
+}
+
+func (v *JSONSchemaKafkaConnect) UnmarshalJSON(data []byte) error {
+	type plain JSONSchemaKafkaConnect
+	return unmarshalJSONFields(data, (*plain)(v), &v.jsonFields)
 }
 
 type JSONSchemaKafkaRestConsumerRequestTimeoutMS int
@@ -4004,7 +4048,18 @@ type JSONSchemaKafkaRest struct {
 	// The maximum size of a request in bytes. Note that Kafka broker can also cap the record batch size.
 	ProducerMaxRequestSize int `json:"producer_max_request_size,omitempty" validate:"omitempty,gte=0,lte=2.147483647e+09"`
 	// Maximum number of SimpleConsumers that can be instantiated per broker
-	SimpleconsumerPoolSizeMax int `json:"simpleconsumer_pool_size_max,omitempty" validate:"omitempty,gte=10,lte=250"`
+	SimpleconsumerPoolSizeMax int         `json:"simpleconsumer_pool_size_max,omitempty" validate:"omitempty,gte=10,lte=250"`
+	jsonFields                *jsonFields `json:"-"`
+}
+
+func (v JSONSchemaKafkaRest) MarshalJSON() ([]byte, error) {
+	type plain JSONSchemaKafkaRest
+	return marshalJSONFields(plain(v), v.jsonFields)
+}
+
+func (v *JSONSchemaKafkaRest) UnmarshalJSON(data []byte) error {
+	type plain JSONSchemaKafkaRest
+	return unmarshalJSONFields(data, (*plain)(v), &v.jsonFields)
 }
 
 type JSONSchemaMysqlCollationServer string
@@ -5006,7 +5061,18 @@ type JSONSchemaSchemaRegistry struct {
 	// If enabled, causes the Karapace schema-registry service to shutdown when there are invalid schema records in the `_schemas` topic. Defaults to `false`.
 	SchemaReaderStrictMode *bool `json:"schema_reader_strict_mode,omitempty"`
 	// The durable single partition topic that acts as the durable log for the data. This topic must be compacted to avoid losing data due to retention policy. Please note that changing this configuration in an existing Schema Registry / Karapace setup leads to previous schemas being inaccessible, data encoded with them potentially unreadable and schema ID sequence put out of order. It's only possible to do the switch while Schema Registry / Karapace is disabled. Defaults to `_schemas`.
-	TopicName string `json:"topic_name,omitempty" validate:"omitempty,gte=1,lte=249"`
+	TopicName  string      `json:"topic_name,omitempty" validate:"omitempty,gte=1,lte=249"`
+	jsonFields *jsonFields `json:"-"`
+}
+
+func (v JSONSchemaSchemaRegistry) MarshalJSON() ([]byte, error) {
+	type plain JSONSchemaSchemaRegistry
+	return marshalJSONFields(plain(v), v.jsonFields)
+}
+
+func (v *JSONSchemaSchemaRegistry) UnmarshalJSON(data []byte) error {
+	type plain JSONSchemaSchemaRegistry
+	return unmarshalJSONFields(data, (*plain)(v), &v.jsonFields)
 }
 
 // Configuration options for Thanos Compactor.

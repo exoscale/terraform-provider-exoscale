@@ -66,23 +66,28 @@ func main() {
 }
 ```
 
-### Raw JSON requests
+### Kafka settings from JSON
 
-Use the generated methods for typed requests. When settings need explicit zero values or fields
-unknown to the generated types, `RawJSONRequest` sends and returns JSON without re-encoding it.
-It uses the configured endpoint, credentials, request interceptors and HTTP client.
-Existing generated methods and types are unchanged.
+Kafka settings decoded with `encoding/json` retain explicit zeroes, empty values and fields not yet
+known to the SDK. Settings returned by `GetDBAASServiceKafka` retain the same information when
+encoded again. Existing exported field types are unchanged, and typed edits to decoded fields are
+included in subsequent requests.
 
-With `encoding/json` and `net/http` imported:
+To set a numeric zero, decode it from JSON rather than using a zero-valued struct literal, which
+keeps its existing omission behaviour:
 
 ```go
-reply, err := client.RawJSONRequest(ctx, http.MethodPut, "/dbaas-kafka/my-service",
-	json.RawMessage(`{"kafka-settings":{"group_initial_rebalance_delay_ms":0}}`))
+var settings v3.JSONSchemaKafka
+if err := json.Unmarshal([]byte(`{"group_initial_rebalance_delay_ms":0}`), &settings); err != nil {
+	log.Fatal(err)
+}
+op, err := client.UpdateDBAASServiceKafka(ctx, "my-service", v3.UpdateDBAASServiceKafkaRequest{
+	KafkaSettings: &settings,
+})
 ```
 
-The path is relative to the configured API endpoint and can include a query string.
-The caller still validates settings against the API schema and handles the response.
-For asynchronous operations, decode the reply into `Operation` and use `client.Wait` as usual.
+Kafka request IP filters use nil to leave the filter unchanged and an empty slice to clear it.
+Decoding an explicit JSON null retains null on the wire. The API still validates settings.
 
 ### Logging
 

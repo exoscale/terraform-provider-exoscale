@@ -4381,7 +4381,18 @@ type CreateDBAASServiceKafkaRequestAuthenticationMethods struct {
 	// Enable certificate/SSL authentication
 	Certificate *bool `json:"certificate,omitempty"`
 	// Enable SASL authentication
-	Sasl *bool `json:"sasl,omitempty"`
+	Sasl       *bool       `json:"sasl,omitempty"`
+	jsonFields *jsonFields `json:"-"`
+}
+
+func (v CreateDBAASServiceKafkaRequestAuthenticationMethods) MarshalJSON() ([]byte, error) {
+	type plain CreateDBAASServiceKafkaRequestAuthenticationMethods
+	return marshalJSONFields(plain(v), v.jsonFields)
+}
+
+func (v *CreateDBAASServiceKafkaRequestAuthenticationMethods) UnmarshalJSON(data []byte) error {
+	type plain CreateDBAASServiceKafkaRequestAuthenticationMethods
+	return unmarshalJSONFields(data, (*plain)(v), &v.jsonFields)
 }
 
 type CreateDBAASServiceKafkaRequestMaintenanceDow string
@@ -4402,14 +4413,25 @@ type CreateDBAASServiceKafkaRequestMaintenance struct {
 	// Day of week for installing updates
 	Dow CreateDBAASServiceKafkaRequestMaintenanceDow `json:"dow" validate:"required"`
 	// Time for installing updates, UTC
-	Time string `json:"time" validate:"required,gte=8,lte=8"`
+	Time       string      `json:"time" validate:"required,gte=8,lte=8"`
+	jsonFields *jsonFields `json:"-"`
+}
+
+func (v CreateDBAASServiceKafkaRequestMaintenance) MarshalJSON() ([]byte, error) {
+	type plain CreateDBAASServiceKafkaRequestMaintenance
+	return marshalJSONFields(plain(v), v.jsonFields)
+}
+
+func (v *CreateDBAASServiceKafkaRequestMaintenance) UnmarshalJSON(data []byte) error {
+	type plain CreateDBAASServiceKafkaRequestMaintenance
+	return unmarshalJSONFields(data, (*plain)(v), &v.jsonFields)
 }
 
 type CreateDBAASServiceKafkaRequest struct {
 	// Kafka authentication methods
 	AuthenticationMethods *CreateDBAASServiceKafkaRequestAuthenticationMethods `json:"authentication-methods,omitempty"`
 	// Allow incoming connections from CIDR address block, e.g. '10.20.0.0/16'
-	IPFilter []string `json:"ip-filter"`
+	IPFilter []string `json:"ip-filter,omitzero"`
 	// Allow clients to connect to kafka_connect from the public internet for service nodes that are in a project VPC or another type of private network
 	KafkaConnectEnabled *bool `json:"kafka-connect-enabled,omitempty"`
 	// Kafka Connect configuration values
@@ -4431,7 +4453,18 @@ type CreateDBAASServiceKafkaRequest struct {
 	// Service is protected against termination and powering off
 	TerminationProtection *bool `json:"termination-protection,omitempty"`
 	// Kafka major version
-	Version string `json:"version,omitempty" validate:"omitempty,gte=1"`
+	Version    string      `json:"version,omitempty" validate:"omitempty,gte=1"`
+	jsonFields *jsonFields `json:"-"`
+}
+
+func (v CreateDBAASServiceKafkaRequest) MarshalJSON() ([]byte, error) {
+	type plain CreateDBAASServiceKafkaRequest
+	return marshalJSONFields(plain(v), v.jsonFields)
+}
+
+func (v *CreateDBAASServiceKafkaRequest) UnmarshalJSON(data []byte) error {
+	type plain CreateDBAASServiceKafkaRequest
+	return unmarshalJSONFields(data, (*plain)(v), &v.jsonFields)
 }
 
 // Create a DBaaS Kafka service
@@ -4482,7 +4515,18 @@ type UpdateDBAASServiceKafkaRequestAuthenticationMethods struct {
 	// Enable certificate/SSL authentication
 	Certificate *bool `json:"certificate,omitempty"`
 	// Enable SASL authentication
-	Sasl *bool `json:"sasl,omitempty"`
+	Sasl       *bool       `json:"sasl,omitempty"`
+	jsonFields *jsonFields `json:"-"`
+}
+
+func (v UpdateDBAASServiceKafkaRequestAuthenticationMethods) MarshalJSON() ([]byte, error) {
+	type plain UpdateDBAASServiceKafkaRequestAuthenticationMethods
+	return marshalJSONFields(plain(v), v.jsonFields)
+}
+
+func (v *UpdateDBAASServiceKafkaRequestAuthenticationMethods) UnmarshalJSON(data []byte) error {
+	type plain UpdateDBAASServiceKafkaRequestAuthenticationMethods
+	return unmarshalJSONFields(data, (*plain)(v), &v.jsonFields)
 }
 
 type UpdateDBAASServiceKafkaRequestMaintenanceDow string
@@ -4503,14 +4547,25 @@ type UpdateDBAASServiceKafkaRequestMaintenance struct {
 	// Day of week for installing updates
 	Dow UpdateDBAASServiceKafkaRequestMaintenanceDow `json:"dow" validate:"required"`
 	// Time for installing updates, UTC
-	Time string `json:"time" validate:"required,gte=8,lte=8"`
+	Time       string      `json:"time" validate:"required,gte=8,lte=8"`
+	jsonFields *jsonFields `json:"-"`
+}
+
+func (v UpdateDBAASServiceKafkaRequestMaintenance) MarshalJSON() ([]byte, error) {
+	type plain UpdateDBAASServiceKafkaRequestMaintenance
+	return marshalJSONFields(plain(v), v.jsonFields)
+}
+
+func (v *UpdateDBAASServiceKafkaRequestMaintenance) UnmarshalJSON(data []byte) error {
+	type plain UpdateDBAASServiceKafkaRequestMaintenance
+	return unmarshalJSONFields(data, (*plain)(v), &v.jsonFields)
 }
 
 type UpdateDBAASServiceKafkaRequest struct {
 	// Kafka authentication methods
 	AuthenticationMethods *UpdateDBAASServiceKafkaRequestAuthenticationMethods `json:"authentication-methods,omitempty"`
 	// Allow incoming connections from CIDR address block, e.g. '10.20.0.0/16'
-	IPFilter []string `json:"ip-filter"`
+	IPFilter []string `json:"ip-filter,omitzero"`
 	// Allow clients to connect to kafka_connect from the public internet for service nodes that are in a project VPC or another type of private network
 	KafkaConnectEnabled *bool `json:"kafka-connect-enabled,omitempty"`
 	// Kafka Connect configuration values
@@ -4532,7 +4587,18 @@ type UpdateDBAASServiceKafkaRequest struct {
 	// Service is protected against termination and powering off
 	TerminationProtection *bool `json:"termination-protection,omitempty"`
 	// Kafka major version
-	Version string `json:"version,omitempty" validate:"omitempty,gte=1"`
+	Version    string      `json:"version,omitempty" validate:"omitempty,gte=1"`
+	jsonFields *jsonFields `json:"-"`
+}
+
+func (v UpdateDBAASServiceKafkaRequest) MarshalJSON() ([]byte, error) {
+	type plain UpdateDBAASServiceKafkaRequest
+	return marshalJSONFields(plain(v), v.jsonFields)
+}
+
+func (v *UpdateDBAASServiceKafkaRequest) UnmarshalJSON(data []byte) error {
+	type plain UpdateDBAASServiceKafkaRequest
+	return unmarshalJSONFields(data, (*plain)(v), &v.jsonFields)
 }
 
 // Update a DBaaS Kafka service
@@ -7685,6 +7751,17 @@ type GetDBAASSettingsKafkaResponseSettingsKafka struct {
 	Properties           map[string]any `json:"properties,omitempty"`
 	Title                string         `json:"title,omitempty"`
 	Type                 string         `json:"type,omitempty"`
+	jsonFields           *jsonFields    `json:"-"`
+}
+
+func (v GetDBAASSettingsKafkaResponseSettingsKafka) MarshalJSON() ([]byte, error) {
+	type plain GetDBAASSettingsKafkaResponseSettingsKafka
+	return marshalJSONFields(plain(v), v.jsonFields)
+}
+
+func (v *GetDBAASSettingsKafkaResponseSettingsKafka) UnmarshalJSON(data []byte) error {
+	type plain GetDBAASSettingsKafkaResponseSettingsKafka
+	return unmarshalJSONFields(data, (*plain)(v), &v.jsonFields)
 }
 
 // Kafka Connect configuration values
@@ -7693,6 +7770,17 @@ type GetDBAASSettingsKafkaResponseSettingsKafkaConnect struct {
 	Properties           map[string]any `json:"properties,omitempty"`
 	Title                string         `json:"title,omitempty"`
 	Type                 string         `json:"type,omitempty"`
+	jsonFields           *jsonFields    `json:"-"`
+}
+
+func (v GetDBAASSettingsKafkaResponseSettingsKafkaConnect) MarshalJSON() ([]byte, error) {
+	type plain GetDBAASSettingsKafkaResponseSettingsKafkaConnect
+	return marshalJSONFields(plain(v), v.jsonFields)
+}
+
+func (v *GetDBAASSettingsKafkaResponseSettingsKafkaConnect) UnmarshalJSON(data []byte) error {
+	type plain GetDBAASSettingsKafkaResponseSettingsKafkaConnect
+	return unmarshalJSONFields(data, (*plain)(v), &v.jsonFields)
 }
 
 // Kafka REST configuration
@@ -7701,6 +7789,17 @@ type GetDBAASSettingsKafkaResponseSettingsKafkaRest struct {
 	Properties           map[string]any `json:"properties,omitempty"`
 	Title                string         `json:"title,omitempty"`
 	Type                 string         `json:"type,omitempty"`
+	jsonFields           *jsonFields    `json:"-"`
+}
+
+func (v GetDBAASSettingsKafkaResponseSettingsKafkaRest) MarshalJSON() ([]byte, error) {
+	type plain GetDBAASSettingsKafkaResponseSettingsKafkaRest
+	return marshalJSONFields(plain(v), v.jsonFields)
+}
+
+func (v *GetDBAASSettingsKafkaResponseSettingsKafkaRest) UnmarshalJSON(data []byte) error {
+	type plain GetDBAASSettingsKafkaResponseSettingsKafkaRest
+	return unmarshalJSONFields(data, (*plain)(v), &v.jsonFields)
 }
 
 // Schema Registry configuration
@@ -7709,6 +7808,17 @@ type GetDBAASSettingsKafkaResponseSettingsSchemaRegistry struct {
 	Properties           map[string]any `json:"properties,omitempty"`
 	Title                string         `json:"title,omitempty"`
 	Type                 string         `json:"type,omitempty"`
+	jsonFields           *jsonFields    `json:"-"`
+}
+
+func (v GetDBAASSettingsKafkaResponseSettingsSchemaRegistry) MarshalJSON() ([]byte, error) {
+	type plain GetDBAASSettingsKafkaResponseSettingsSchemaRegistry
+	return marshalJSONFields(plain(v), v.jsonFields)
+}
+
+func (v *GetDBAASSettingsKafkaResponseSettingsSchemaRegistry) UnmarshalJSON(data []byte) error {
+	type plain GetDBAASSettingsKafkaResponseSettingsSchemaRegistry
+	return unmarshalJSONFields(data, (*plain)(v), &v.jsonFields)
 }
 
 type GetDBAASSettingsKafkaResponseSettings struct {
@@ -7720,10 +7830,32 @@ type GetDBAASSettingsKafkaResponseSettings struct {
 	KafkaRest *GetDBAASSettingsKafkaResponseSettingsKafkaRest `json:"kafka-rest,omitempty"`
 	// Schema Registry configuration
 	SchemaRegistry *GetDBAASSettingsKafkaResponseSettingsSchemaRegistry `json:"schema-registry,omitempty"`
+	jsonFields     *jsonFields                                          `json:"-"`
+}
+
+func (v GetDBAASSettingsKafkaResponseSettings) MarshalJSON() ([]byte, error) {
+	type plain GetDBAASSettingsKafkaResponseSettings
+	return marshalJSONFields(plain(v), v.jsonFields)
+}
+
+func (v *GetDBAASSettingsKafkaResponseSettings) UnmarshalJSON(data []byte) error {
+	type plain GetDBAASSettingsKafkaResponseSettings
+	return unmarshalJSONFields(data, (*plain)(v), &v.jsonFields)
 }
 
 type GetDBAASSettingsKafkaResponse struct {
-	Settings *GetDBAASSettingsKafkaResponseSettings `json:"settings,omitempty"`
+	Settings   *GetDBAASSettingsKafkaResponseSettings `json:"settings,omitempty"`
+	jsonFields *jsonFields                            `json:"-"`
+}
+
+func (v GetDBAASSettingsKafkaResponse) MarshalJSON() ([]byte, error) {
+	type plain GetDBAASSettingsKafkaResponse
+	return marshalJSONFields(plain(v), v.jsonFields)
+}
+
+func (v *GetDBAASSettingsKafkaResponse) UnmarshalJSON(data []byte) error {
+	type plain GetDBAASSettingsKafkaResponse
+	return unmarshalJSONFields(data, (*plain)(v), &v.jsonFields)
 }
 
 // Get DBaaS Kafka settings
